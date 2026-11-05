@@ -47,6 +47,20 @@
 #define GORK_NO_TUI
 #endif
 
+/* KolibriOS (the build passes -DGORK_KOLIBRI; kos.c has what its C library
+   lacks, kosnet.h its sockets): no Unix underneath, so one program at a
+   time, batch mode only and no run_command, as on the Mac.  No select and
+   no select on sockets either: relay.c polls recv with MSG_DONTWAIT, which
+   the stack does honour (measured 2026-11-06).  Paths are /sys/... and
+   /hd0/1/...; there are no symbolic links and no permission bits. */
+#ifdef GORK_KOLIBRI
+#define GORK_NO_FORK
+#define GORK_NO_TUI
+#define GORK_NO_RUN
+#define GORK_NO_SELECT
+#define lstat          stat             /* its SDK has no symbolic links */
+#endif
+
 /* The classic Mac OS (System 7, on a 68k Mac): the build passes
    -DGORK_MAC, the C library is barebox's (barebox/libc.c), on mac/glue.c,
    and the network MacTCP's.  One program at a time and batch mode only,

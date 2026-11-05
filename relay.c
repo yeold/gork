@@ -23,6 +23,10 @@
 #include <unistd.h>
 #endif
 #include "serline.h"
+#elif defined(GORK_KOLIBRI)
+/* Its SDK has no <netdb.h>, <sys/socket.h> or <sys/time.h>, and its libc.a
+   has no socket symbols: kosnet.h declares what kos.c implements. */
+#include "kosnet.h"
 #elif defined(_WIN32)
 #include <winsock.h>            /* 1.1: all that Windows 95 has */
 #include <wsipx.h>
@@ -75,7 +79,8 @@ static time_t deadline;
 #define alarm(s) (deadline = (s) ? time(NULL) + (s) : 0)
 #endif
 
-#if (defined(_WIN32) || defined(GORK_BEOS)) && !defined(GORK_SERIAL)
+#if (defined(_WIN32) || defined(GORK_BEOS) || defined(GORK_KOLIBRI)) && \
+    !defined(GORK_SERIAL)
 /* Sockets are not file descriptors. */
 #define close(fd)       closesocket(fd)
 #define write(fd, p, n) send(fd, p, (int)(n), 0)
@@ -161,7 +166,9 @@ void buf_free(struct buf *b) {
 /* timeout: unblock a stuck syscall with EINTR, no SA_RESTART         */
 /* ------------------------------------------------------------------ */
 
-#if defined(_WIN32) || defined(GORK_DOS16)
+/* The systems without fork poll for the timeout (alarm() above), so the
+   SIGALRM handler is not needed there -- and KolibriOS has no sigaction. */
+#if defined(_WIN32) || defined(GORK_DOS16) || defined(GORK_NO_FORK)
 #define install_alarm() 0
 #else
 static void on_alarm(int sig) { (void)sig; }
@@ -1113,7 +1120,46 @@ static int spx_read_to_eof(int fd) {
 }
 #endif
 
+#ifdef GORK_KOLIBRI
+/* KolibriOS has no select(), and its stack refuses SO_NONBLOCK, but
+   recv() with MSG_DONTWAIT says EAGAIN when nothing waits and 0 at the
+   close (both measured in the guest, 2026-11-06).  So the socket is polled
+   every 50 ms: the reply timeout and Esc keep working, as everywhere else.
+   rx_take() knows the reply is complete from its Content-Length. */
+static int kos_read_to_eof(int fd) {
+  char chunk[READ_CHUNK];
+  int r;
+
+  for (;;) {
+    r = recv(fd, chunk, sizeof chunk, MSG_DONTWAIT);
+    if (r > 0) {
+      int rc = rx_take(chunk, (size_t)r);
+
+      if (rc != 0)
+        return rc > 0 ? 0 : -1;
+      continue;
+    }
+    if (r == 0)
+      return 0;                 /* the peer closed */
+    if (errno != EAGAIN) {
+      fprintf(stderr, "gork: read from socket: %s\n", strerror(errno));
+      return -1;
+    }
+    if (deadline != 0 && time(NULL) >= deadline) {
+      fprintf(stderr, "gork: timeout on socket after %lu bytes\n", rx.total);
+      return -1;
+    }
+    if (relay_abort != NULL && relay_abort())
+      return -2;
+    kos_delay_ms(50);
+  }
+}
+#endif
+
 /* Returns 0 at EOF, -1 on error, -2 if relay_abort asked to stop. */
+#ifdef GORK_KOLIBRI
+#define read_to_eof kos_read_to_eof
+#else
 static int read_to_eof(int fd) {
   char chunk[READ_CHUNK];
 #ifndef GORK_NO_SELECT
@@ -1222,6 +1268,8 @@ static int read_to_eof(int fd) {
     return -1;
   }
 }
+
+#endif /* !GORK_KOLIBRI, read_to_eof */
 
 #endif /* GORK_DOS16, GORK_SERIAL, sockets */
 

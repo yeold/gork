@@ -3711,20 +3711,40 @@ int main(int argc, char **argv)
         intdosx(&r, &r, &sr);
     }
 #endif
-    /* DOS sets no HOME: use the directory gork.exe is in. */
+#endif /* __MSDOS__ */
+    /* DOS sets no HOME: use the directory gork.exe is in.  KolibriOS is the
+       same case: its config is gork.cnf beside the program. */
+#if defined(__MSDOS__) || defined(GORK_KOLIBRI)
     if (getenv("HOME") == NULL && strlen(argv[0]) < PATH_MAX) {
         static char h[PATH_MAX + 8];
         char       *p;
+#ifdef GORK_KOLIBRI
+        /* The kernel hands a program its command line as "<field>\003<path>
+           <args>", so argv[0] is not a path until the \003 is passed. */
+        const char *self = strchr(argv[0], '\003');
 
-        sprintf(h, "HOME=%s", argv[0]);
+        self = self != NULL ? self + 1 : argv[0];
+#else
+        const char *self = argv[0];
+#endif
+
+        sprintf(h, "HOME=%s", self);
         for (p = h + strlen(h); p > h + 5 && *p != '/' && *p != '\\'; p--)
             ;
         if (p > h + 5) {
             p[p[-1] == ':'] = '\0';    /* "c:" is that drive's cwd: keep the / */
-            putenv(h);
-        } else if (dos_self_dir(h + 5, PATH_MAX) == 0) {
+#ifdef GORK_KOLIBRI
+            /* "/hd0/1/GORK" -> "/hd0/1", not "/hd0/1/": a path with a
+               doubled slash does not open on this system. */
+            if (p > h + 5 && p[-1] == '/') p[-1] = '\0';
+#endif
             putenv(h);
         }
+#ifdef __MSDOS__
+        else if (dos_self_dir(h + 5, PATH_MAX) == 0) {
+            putenv(h);
+        }
+#endif
     }
 #endif
 #ifdef _WIN32

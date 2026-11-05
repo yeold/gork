@@ -173,6 +173,14 @@ the Retro68 toolchain, built into WORK the first time, and
 `testing/mactest.py ZIP FAKEAPI ROM` runs it on System 7.5.3 in Basilisk
 II, given a Mac ROM (docs/build/mac.md).
 
+`kobuild.sh [OUT] [WORK]` cross-builds gork for KolibriOS with
+`kos32-gcc`, fetched into WORK the first time, and `testing/kostest.py
+ZIP` boots the LiveCD in QEMU and runs a tool_use round trip against a
+fake API on the host (docs/build/kolibrios.md). `kos.c` is that port's C
+library, as `barebox/libc.c` is for barebox: the SDK lacks `opendir`,
+`realpath`, `getcwd` and `putenv`, its `getenv` is a stub, and its `open`
+reports a missing file as `EACCES`.
+
 `bsdbuild.sh [OUT] [WORK]` cross-builds the FreeBSD, NetBSD and OpenBSD
 packages on Linux with clang, against sysroots unpacked from each
 release's base sets, and the fake API beside each. `testing/bsdtest.py

@@ -25,6 +25,7 @@ of their own:
 - [BeOS](build/beos.md)
 - [DOS](build/dos.md)
 - [HP-UX](build/hpux.md)
+- [KolibriOS](build/kolibrios.md)
 - [Minix](build/minix.md)
 - [NeXTSTEP and OPENSTEP](build/nextstep.md)
 - [OS/2](build/os2.md)

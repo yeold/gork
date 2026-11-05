@@ -36,6 +36,7 @@ building on each system.
 | `gork-<v>-dos16.zip` (8086, Open Watcom), and `-dos16-nonet.zip` | Jenkins, `dos16build.sh` | the same, and `testing/dosboxtest.py` on an 8086 and a 286 in DOSBox-X |
 | `gork-<v>-win32-legacy.zip` (`gork.exe`, `gorknt3.exe`), and `-win32-legacy-nonet.zip` | Jenkins, `winbuild.sh` | `testing/wintest.py` under Wine; again on Windows by GitHub Actions |
 | `gork-<v>-mac68k.zip` (`gork.bin` as MacBinary, and `gork.dsk`) | Jenkins, `macbuild.sh` (Retro68, from a pinned commit) | `testing/mactest.py`: System 7.5.3 in Basilisk II, sixteen checks; run only when the agent's cache holds a Mac ROM, so the package is built either way. New in 2026-11-02: until `aacbefe` the stage built into the cache and never reached `out/` (see "Making a release", step 6) |
+| `gork-<v>-kolibrios.zip` (`gork.kex`) | by hand, `kobuild.sh` (kos32-gcc, from a pinned release) | `testing/kostest.py`: the LiveCD in QEMU, a tool_use round trip; not in Jenkins |
 | `gork-<v>-win32.zip` (Cygwin) | GitHub Actions, `cygpack.sh` | `testing/cygpacktest.py` |
 | `gork-<v>-macos.pkg`, `-macos.tar.gz` (universal, unsigned) | GitHub Actions | `testing/looptest.py` |
 
@@ -125,6 +126,7 @@ seven days old once more, on its own: stop such a build before its
 | `python3 testing/bareboxtest.py ZIP FAKEAPI` | The `gork` command at barebox's prompt in QEMU (arm64 `virt`), typed on the serial console; twelve checks |
 | `python3 testing/grubtest.py ZIP FAKEAPI` | The `gork` command at GRUB's prompt under OVMF in QEMU (q35) or AAVMF (virt), typed on the serial console; for the `i386` and `of` packages, `gork.pxe` or `gork-of.elf` fetched over TFTP (PXE or SLOF in `pseries`) and the same thirteen checks read from a `grub.cfg` |
 | `python3 testing/mactest.py ZIP FAKEAPI ROM` | gork for the 68k Mac on System 7.5.3 in Basilisk II (ROM: a Quadra 800's), from a script in its Startup Items, over MacTCP; sixteen checks |
+| `python3 testing/kostest.py ZIP` | gork on the KolibriOS LiveCD in QEMU, against a fake API on the host: one tool_use round trip, reading a file off the guest's disk. Needs QEMU and mtools, and the ISO in `$GORK_KOS_ISO` |
 | `python3 testing/bsdtest.py TARGET PACKAGE FAKEAPI` | A BSD package on its own system in QEMU, through `vmcheck.sh`; OpenBSD is installed once, unattended |
 | `python testing\cygpacktest.py DIR` | The Cygwin package, without Cygwin; the TUI in a console, with pywinpty |
 | `python3 testing/winspxtest.py ZIP` | SPX from Windows: `gork.exe` on a Windows 95 to Me disk image in QEMU, through gork-relay. By hand: it needs an installed Windows |
