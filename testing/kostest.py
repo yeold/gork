@@ -19,8 +19,8 @@ A path with a doubled slash does not open on this system, and the shell
 silently skips external programs, so nothing here goes through a script:
 autorun.dat starts gork directly, and every result is a file on the disk.
 """
-import glob, http.server, json, os, re, shutil, subprocess, sys, tempfile
-import threading, time, zipfile
+import glob, hashlib, http.server, json, os, re, shutil, subprocess, sys
+import tempfile, threading, time, urllib.request, zipfile
 
 BINARY = sys.argv[1] if len(sys.argv) > 1 else None
 PORT = 8098
@@ -28,14 +28,38 @@ VM = os.path.join(os.environ.get("GORK_VM",
                                  os.path.expanduser("~/.cache/gork-vm")),
                   "kolibrios")
 ISO = os.environ.get("GORK_KOS_ISO")
+# The nightly this port is checked against, pinned: latest-iso.7z moves every
+# night, so a dated build is what keeps two runs the same system.  When it
+# stops being what KolibriOS ships, move the pin on purpose.
+ISO_URL = ("https://builds.kolibrios.org/en_US/"
+           "kolibrios-0.7.7.0+8930-d50642c-iso.7z")
+ISO_SUM = "cef44851741081dcbdb9f8fcb221bdb104f3060d7d1061fabf7d7c914c0b5e03"
 
 
 def find_iso():
+    """The ISO, fetched and unpacked into $GORK_VM/kolibrios the first time."""
     for p in (ISO, os.path.join(VM, "kolibri.iso"),
               "/var/tmp/kos/x/kolibri.iso", "/var/tmp/kos/kolibri.iso"):
         if p and os.path.exists(p):
             return p
-    raise SystemExit("kostest: no KolibriOS ISO; set $GORK_KOS_ISO")
+    os.makedirs(VM, exist_ok=True)
+    part = os.path.join(VM, "iso.7z")
+    if not os.path.exists(part):
+        print("kostest: fetching the LiveCD into %s" % VM)
+        urllib.request.urlretrieve(ISO_URL, part + ".part")
+        os.replace(part + ".part", part)
+    with open(part, "rb") as f:
+        got = hashlib.sha256(f.read()).hexdigest()
+    if got != ISO_SUM:
+        raise SystemExit("kostest: %s is not the pinned build (%s); if "
+                         "KolibriOS's own build changed, update ISO_URL, "
+                         "ISO_SUM and this message" % (part, got))
+    subprocess.run(["7z", "x", "-y", "-o" + VM, part], check=True,
+                   capture_output=True)
+    iso = os.path.join(VM, "kolibri.iso")
+    if not os.path.exists(iso):
+        raise SystemExit("kostest: no kolibri.iso in %s" % part)
+    return iso
 
 
 def find_binary():

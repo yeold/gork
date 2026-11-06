@@ -77,6 +77,12 @@ the LAN, reached through the emulator's NAT.
 | GRUB 2.14 with `gork` (`BOOTX64.EFI`, `BOOTAA64.EFI`, `gork.pxe`, `gork-of.elf`, `gork.mod`) | OVMF and AAVMF 2025.02 in QEMU (virtio network card, efinet), a BIOS PC in QEMU (`i386`, RTL8139 PXE ROM), and SLOF in QEMU's `pseries` (`powerpc-ieee1275`, `ofnet`); fake API across QEMU's user network | A PC's, arm64 board's or PowerPC machine's firmware and card; a distribution's GRUB, with `insmod gork` |
 | gork's own TCP/IP (`ip.c`), both | U-Boot 2025.01 (`qemu_arm64`) and OVMF without its network stack, in QEMU; QEMU's user network, so no loss, no delay and a DHCP server of QEMU's | A board booting U-Boot (a Raspberry Pi, a RISC-V or Rockchip board) on a real network: other DHCP servers, lost packets, a relay a few hops away |
 
+## KolibriOS
+
+| System | Tried in | Unproven |
+|---|---|---|
+| `gork.kex`, batch mode | The 2026-11-06 nightly LiveCD in QEMU 10, an RTL8139 on QEMU's user network; fake API on the host at 10.0.2.2, and a tool round trip reading a file off the guest's own disk (`testing/kostest.py`) | Real hardware: a real network card, KolibriOS's own drivers for it, a relay across a real network rather than QEMU's slirp, and a disk that is not a FAT image under `mtools`. No TUI yet, so only batch mode |
+
 ## gork-relay
 
 | Part | Tried in | Unproven |

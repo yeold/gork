@@ -20,8 +20,15 @@ KOS32=${KOS32:-$WORK/tc}
 TC=x86_64-linux-kos32-5.4.0.7z
 ISL=libisl.so.10.2.2.7z
 SDK=sdk-28-10-16.7z
-BASE=https://github.com/Egor00f/KolibriOS-gcc-toolchain-data/releases/download
-REPO=https://git.kolibrios.org/KolibriOS/kolibrios/archive/master.tar.gz
+# the archives are plain files in the repo, not release assets
+BASE=https://raw.githubusercontent.com/Egor00f/KolibriOS-gcc-toolchain-data/main
+# The newlib headers and the linker script come from the kolibrios tree.
+# git.kolibrios.org refuses an archive download, so it is GitHub's mirror,
+# and the whole tree (166 MB) for 3.7 MB of it: fetched once into WORK and
+# checksum-pinned.  KolibriOS's master moves, so this pin is what makes two
+# builds the same tree -- when it stops matching, update it on purpose.
+REPO=https://github.com/kolibrios/kolibrios/archive/refs/heads/master.tar.gz
+REPO_SUM=607e92f9378d2476118a6deb8285a74afdc41d78ac4631e0c593c9955587b184
 
 mkdir -p "$OUT" "$WORK"
 OUT=$(cd "$OUT" && pwd)
@@ -33,21 +40,40 @@ if [ ! -x "$KOS32/x/win32/bin/kos32-gcc" ]; then
     for f in "$TC" "$ISL" "$SDK"; do
         [ -f "$WORK/$f" ] || curl -fsSL -o "$WORK/$f" "$BASE/$f"
     done
-    7z x -y -o"$KOS32" "$WORK/$TC" >/dev/null
+    7z x -y -o"$KOS32/x" "$WORK/$TC" >/dev/null
     7z x -y -o"$KOS32/isl" "$WORK/$ISL" >/dev/null
     7z x -y -o"$KOS32/sdk" "$WORK/$SDK" >/dev/null
+    # the archive holds libisl.so.10.2.2 and 7z makes no symlinks
+    [ -e "$KOS32/isl/libisl.so.10" ] ||
+        ln -sf libisl.so.10.2.2 "$KOS32/isl/libisl.so.10"
+    # cc1 wants libmpfr.so.4, which the tarball does not carry and most
+    # systems no longer have (Debian ships .6): a symlink to that is enough,
+    # since the newer library is source-compatible for its use.
+    if [ ! -e "$KOS32/isl/libmpfr.so.4" ]; then
+        for f in /usr/lib/x86_64-linux-gnu/libmpfr.so.6 /usr/lib64/libmpfr.so.6 \
+                 /usr/lib/libmpfr.so.6; do
+            [ -e "$f" ] && ln -sf "$f" "$KOS32/isl/libmpfr.so.4" && break
+        done
+    fi
     # the newlib headers and the linker script come from the kolibrios tree
-    [ -d "$WORK/kolibrios" ] ||
-        (mkdir -p "$WORK/kolibrios" &&
-         curl -fsSL "$REPO" | tar xz -C "$WORK/kolibrios" --strip-components=1)
-    cp -r "$WORK/kolibrios/contrib/sdk/sources/newlib" "$KOS32/src" 2>/dev/null ||
-        { mkdir -p "$KOS32/src"; cp -r "$WORK/kolibrios/contrib/sdk/sources/newlib" \
-            "$KOS32/src/"; }
-    cp -r "$WORK/kolibrios/contrib/sdk/sources/newlib/libc/include" "$KOS32/inc"
+    f=$WORK/kolibrios-master.tar.gz
+    if [ ! -f "$f" ]; then
+        curl -fsSL -o "$f" "$REPO"
+    fi
+    echo "$REPO_SUM  $f" | sha256sum -c - >/dev/null
+    rm -rf "$WORK/kolibrios"
+    mkdir -p "$WORK/kolibrios"
+    tar xzf "$f" -C "$WORK/kolibrios" --strip-components=1 \
+        --wildcards '*/contrib/sdk/sources/newlib/*'
+    mkdir -p "$KOS32/src"
+    rm -rf "$KOS32/src/newlib"
+    cp -r "$WORK/kolibrios/contrib/sdk/sources/newlib" "$KOS32/src/newlib"
+    rm -rf "$KOS32/inc"
+    cp -r "$KOS32/src/newlib/libc/include" "$KOS32/inc"
 fi
 
 T=$KOS32
-NB=$T/src/contrib/sdk/sources/newlib
+NB=$T/src/newlib
 export LD_LIBRARY_PATH=$T/isl
 CC=$T/x/win32/bin/kos32-gcc
 LD=$T/x/win32/bin/kos32-ld
