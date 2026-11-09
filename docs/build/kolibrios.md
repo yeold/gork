@@ -1,12 +1,13 @@
 # gork on KolibriOS
 
 Experimental: it builds, and it runs in QEMU against a fake API (Test,
-below). It has not been tried on real hardware, and it has no TUI.
+below), TUI included. It has not been tried on real hardware.
 
-gork for KolibriOS is a batch-mode program: give it the task on the
-command line and it prints the answer in its console window. There is no
-`fork`, no curses and no shell worth using, so no `run_command`, no TUI
-and no MCP, as on DOS and the classic Mac.
+gork for KolibriOS runs either way: with a task on the command line it
+prints the answer in its console window and exits; without one it opens
+the TUI in a console.obj window. There is no `fork`, no curses and no
+shell worth using, so no `run_command` and no MCP, as on DOS and the
+classic Mac.
 
 ## Build
 
@@ -45,7 +46,7 @@ model = claude-sonnet-4-5
 ```
 
 The task is one argument, so quote it: the system splits the command line
-on spaces. There is no TUI, so a task is required.
+on spaces. Without one, gork opens its TUI in a window of its own.
 
 ## The relay is required
 
@@ -83,7 +84,7 @@ The address may be a **name or a number**: the resolver works (see below), so
 | BSD sockets | **no** — the socket ABI is `int 0x40` function 75, called from `kos.c` |
 | `fork` | no: `GORK_NO_FORK`, `GORK_NO_MCP` |
 | `select` | no: `relay.c` polls `recv` with `MSG_DONTWAIT` |
-| curses | no: `GORK_NO_TUI`, `notui.c` |
+| curses | **no** — `koscurses.c` is the subset `tui.c` calls, on `console.obj` (`kosscreen.c`) |
 | shell | none worth it: `GORK_NO_RUN` |
 | `opendir`, `realpath`, `getcwd`, `putenv`, `getenv` | **no** — `kos.c` has them |
 
