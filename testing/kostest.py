@@ -20,7 +20,7 @@ silently skips external programs, so nothing here goes through a script:
 autorun.dat starts gork directly, and every result is a file on the disk.
 """
 import glob, hashlib, http.server, json, os, re, shutil, subprocess, sys
-import tempfile, threading, time, urllib.request, zipfile
+import tempfile, threading, time, urllib.request, zipfile, socket
 
 BINARY = sys.argv[1] if len(sys.argv) > 1 else None
 PORT = 8098
@@ -161,12 +161,15 @@ def reply(handler, obj):
     handler.wfile.write(body)
 
 
-def run_guest(ramdisk, disk, done, seconds=90):
+def run_guest(ramdisk, disk, done, seconds=90, keys=None, key_at=40):
     """Boot the LiveCD with `disk` as /hd0/1 until `done()` says so.
 
     The desktop never exits, so the guest is stopped rather than waited
     for: `done` is polled, and QEMU is killed once it is true or the time
-    is up.
+    is up.  `keys` is a string typed at the guest once it has settled,
+    through the QEMU monitor, for the TUI check; `key_at` is how many
+    seconds after boot that happens, which a run started with an autorun
+    delay needs to be later.
     """
     p = subprocess.Popen(["qemu-system-i386", "-m", "256",
                           "-drive", "file=%s,format=raw,if=floppy" % ramdisk,
@@ -178,12 +181,31 @@ def run_guest(ramdisk, disk, done, seconds=90):
                          stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL)
     end = time.time() + seconds
+    typed = False
+    mon = "/tmp/qemu-monitor-%d" % os.getpid()
     try:
         while time.time() < end:
             if done():
                 return True
             if p.poll() is not None:
                 return False
+            # the guest needs its 20-odd seconds to boot and start gork
+            # before the window takes keys, so wait for the API to be up
+            # or a fixed while, whichever comes later
+            if keys and not typed and time.time() > end - seconds + key_at:
+                typed = True
+                try:
+                    s = socket.socket(socket.AF_UNIX)
+                    s.connect(mon)
+                    s.recv(4096)        # the monitor's greeting, first
+                    for ch in keys:
+                        name = {"\n": "ret", " ": "spc"}.get(ch, ch)
+                        s.sendall(("sendkey %s\n" % name).encode())
+                        time.sleep(0.6)
+                    time.sleep(2)
+                    s.close()
+                except OSError:
+                    pass
             time.sleep(1)
         return False
     finally:
@@ -275,13 +297,132 @@ def check_tool_loop(kex, iso, work):
     print("ok: a tool_use round trip on KolibriOS")
 
 
-def main():
-    iso = find_iso()
+def check_tui(kex, iso, work):
+    """The TUI in a console.obj window: type a line and get the answer."""
+    turns = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.0"
+
+        def do_POST(self):
+            req = json.loads(self.rfile.read(int(self.headers["content-length"])))
+            turns.append(req)
+            reply(self, {"id": "m1", "stop_reason": "end_turn",
+                         "content": [{"type": "text", "text": "REPLY-DONE"}]})
+
+        def log_message(self, *a):
+            pass
+
+    ramdisk = os.path.join(work, "tramdisk.img")
+    if extract_ramdisk(iso, ramdisk) is None:
+        raise AssertionError("no kolibri.img in %s" % iso)
+    disk = os.path.join(work, "tdisk.img")
+    make_disk(disk)
+    mtools(kex, "::/GORK", img=disk)
+    conf = os.path.join(work, "tgork.cnf")
+    with open(conf, "w") as f:
+        f.write("relay = 10.0.2.2:%d\napi_key = sk-test\n"
+                "protocol = anthropic\nmodel = test-model\n" % PORT)
+    mtools(conf, "::/GORK.CNF", img=disk)
+    # Trusted already: gork asks before it opens the TUI in a directory it
+    # does not know, and a question would stop the check dead.
+    tr = os.path.join(work, "ttr.txt")
+    with open(tr, "w") as f:
+        f.write("trust /rd/1\n")
+    subprocess.run(["mmd", "-i", disk, "::/_GORK"], capture_output=True)
+    mtools(tr, "::/_GORK/TRUSTED", img=disk)
+
+    # no task: gork opens its TUI.  A negative delay waits for it to exit.
+    # The LiveCD's own autorun.dat sets up the drivers gork needs (the disk,
+    # the network), so its lines are kept and only the SHELL line goes.
+    auto = os.path.join(work, "tautorun.dat")
+    with open(auto, "w") as f:
+        f.write(BASE_AUTORUN + '/hd0/1/GORK  ""  -1\n')
+    mtools(auto, "::/SETTINGS/AUTORUN.DAT", img=ramdisk)
+
+    srv = serve(H)
+    try:
+        run_guest(ramdisk, disk, lambda: len(turns) >= 1, seconds=90,
+                  keys="hi\n")
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+    assert len(turns) >= 1, "the TUI never sent the typed line"
+    msgs = turns[0]["messages"]
+    assert msgs[-1]["content"] == "hi", msgs[-1]
+    # the answer goes into the pane, through the capture file beside gork
+    cap = mtype(disk, "::/GORKCAP.TMP")
+    assert "REPLY-DONE" in cap, "the answer is not in the pane: %r" % cap
+    print("ok: the TUI in a console.obj window")
+
+
+def check_resolver(kex, iso, work):
+    """gork resolves a host NAME on KolibriOS instead of saying "cannot
+    resolve": relay = a name, and gork is expected to get as far as
+    connecting.  Nothing has to listen: "connect:" in the pane is the proof
+    the name became an address.
+
+    Three bugs hid here, and none was visible without a DHCP lease.
+    dns_server() read device 0 -- the loopback, whose DNS address is always
+    0 -- so dns_lookup() returned before sending a query.  The socket was
+    never connected, and send() takes no address, so the query went
+    nowhere.  Both showed up as "cannot resolve" and nothing else.  (A
+    third, dns_parse() reversing the address, needs a reply to see; it was
+    checked by hand and is noted in docs/build/kolibrios.md.)
+
+    The name must resolve on the machine running the test, because QEMU's
+    slirp forwards the guest's DNS to it.  GORK_KOS_DNS_NAME names one; the
+    default is example.com, which needs a working internet resolver there.
+    """
+    name = os.environ.get("GORK_KOS_DNS_NAME") or "example.com"
+    try:
+        socket.gethostbyname(name)
+    except OSError:
+        print("skipped: resolver check needs a name the host resolves; "
+              "%r does not (set GORK_KOS_DNS_NAME)" % name)
+        return
+
+    ramdisk = os.path.join(work, "dnsramdisk.img")
+    disk = os.path.join(work, "dnsdisk.img")
+    shutil.copy(os.path.join(work, "ramdisk.img"), ramdisk)
+    make_disk(disk)
+    mtools(kex, "::/GORK", img=disk)
+    conf = os.path.join(work, "dnsgork.cnf")
+    with open(conf, "w") as f:
+        f.write("relay = %s:%d\napi_key = sk-test\nprotocol = anthropic\n"
+                "model = test-model\n" % (name, PORT))
+    mtools(conf, "::/GORK.CNF", img=disk)
+    tr = os.path.join(work, "dnstr.txt")
+    with open(tr, "w") as f:
+        f.write("trust /rd/1\n")
+    subprocess.run(["mmd", "-i", disk, "::/_GORK"], capture_output=True)
+    mtools(tr, "::/_GORK/TRUSTED", img=disk)
+
+    # 1200 = 12 s.  NETCFG runs at delay 0 and DHCP needs time to lease; a
+    # run started at 0 (every other check) has no DNS server when gork asks.
+    auto = os.path.join(work, "dnsautorun.dat")
+    with open(auto, "w") as f:
+        f.write(BASE_AUTORUN + '/hd0/1/GORK  ""  1200\n')
+    mtools(auto, "::/SETTINGS/AUTORUN.DAT", img=ramdisk)
+
+    run_guest(ramdisk, disk, lambda: False, seconds=95, keys="hi\n",
+              key_at=55)
+    cap = mtype(disk, "::/GORKCAP.TMP") or ""
+    assert "cannot resolve" not in cap, \
+        "gork could not resolve %s -- the resolver is broken: %r" % (name, cap)
+    assert "connect" in cap, \
+        "gork never got as far as connecting to %s: %r" % (name, cap)
+    print("ok: gork resolved %s and reached connect" % name)
+
+
     kex = find_binary()
     work = tempfile.mkdtemp(prefix="kostest.")
     try:
         kex = unpack(kex, work)
         check_tool_loop(kex, iso, work)
+        check_tui(kex, iso, work)
+        check_resolver(kex, iso, work)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     print("all checks passed")
