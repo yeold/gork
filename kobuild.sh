@@ -6,8 +6,11 @@
 # (gcc for mingw32) with the newlib headers and libs from the kolibrios
 # tree's contrib/sdk; KOS32 names a directory holding them already (see
 # docs/build/kolibrios.md for the layout), and they are fetched into WORK
-# otherwise.  Needs curl, 7z and zip; run from the source tree:
+# otherwise.  Needs curl and 7z; run from the source tree:
 #     sh kobuild.sh [OUT] [WORK]
+#
+# The zip at the end needs `zip` or python3: a slim container has python3
+# and no zip, so the archive is made with python3's zipfile there.
 #
 # The link is static: the dynamic one wants /sys/lib/libc.dll, which the
 # LiveCD's 1.44 MB ramdisk has no room for.  kos32-objcopy -O binary is
@@ -114,6 +117,14 @@ api_key =
 model = claude-sonnet-4-5
 CNF
 rm -f "$OUT/gork-$ver-kolibrios.zip"
-(cd "$B" && zip -q "$OUT/gork-$ver-kolibrios.zip" gork.kex gork.cnf README.md \
-    LICENSE BUILD.md)
+# python3's zipfile makes a plain archive when zip is not installed: a slim
+# container has python3 and no zip, and the guest only ever sees the files
+# extracted from it.
+if command -v zip >/dev/null 2>&1; then
+    (cd "$B" && zip -q "$OUT/gork-$ver-kolibrios.zip" gork.kex gork.cnf \
+        README.md LICENSE BUILD.md)
+else
+    (cd "$B" && python3 -m zipfile -c "$OUT/gork-$ver-kolibrios.zip" \
+        gork.kex gork.cnf README.md LICENSE BUILD.md)
+fi
 echo "$OUT/gork-$ver-kolibrios.zip"

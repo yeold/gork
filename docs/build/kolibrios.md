@@ -19,7 +19,9 @@ newlib headers and libs from the kolibrios tree's `contrib/sdk`:
 It fetches the toolchain into `WORK` the first time (about 200 MB), or
 uses one already there when `KOS32` names it. The result is
 `OUT/gork-<version>-kolibrios.zip`: `gork.kex`, `gork.cnf`, this file and
-the licence.
+the licence.  It needs `curl` and `7z`, and for the last step either `zip`
+or `python3`: a slim container has `python3` and no `zip`, so the archive
+is made with python's `zipfile` there and both forms give the same files.
 
 Two things about the link are not optional. It is **static**: the dynamic
 form wants `/sys/lib/libc.dll`, and the LiveCD's 1.44 MB ramdisk has no
