@@ -183,17 +183,21 @@ def run_guest(ramdisk, disk, done, seconds=90, keys=None, key_at=40):
     end = time.time() + seconds
     typed = False
     mon = "/tmp/qemu-monitor-%d" % os.getpid()
+    next_type = 0.0
     try:
         while time.time() < end:
             if done():
                 return True
             if p.poll() is not None:
                 return False
-            # the guest needs its 20-odd seconds to boot and start gork
-            # before the window takes keys, so wait for the API to be up
-            # or a fixed while, whichever comes later
-            if keys and not typed and time.time() > end - seconds + key_at:
-                typed = True
+            # Type the keys once the guest has had time to boot.  Typed
+            # too early, they are lost (nothing is listening for them yet)
+            # and `done` never comes true, so type again until it does:
+            # the guest's window ignores keys until gork draws it, and a
+            # loaded machine reaches that later than a quiet one.
+            if keys and time.time() > end - seconds + key_at and \
+                    time.time() >= next_type:
+                next_type = time.time() + 8
                 try:
                     s = socket.socket(socket.AF_UNIX)
                     s.connect(mon)
@@ -201,8 +205,8 @@ def run_guest(ramdisk, disk, done, seconds=90, keys=None, key_at=40):
                     for ch in keys:
                         name = {"\n": "ret", " ": "spc"}.get(ch, ch)
                         s.sendall(("sendkey %s\n" % name).encode())
-                        time.sleep(0.6)
-                    time.sleep(2)
+                        time.sleep(0.4)
+                    time.sleep(1)
                     s.close()
                 except OSError:
                     pass
@@ -342,7 +346,9 @@ def check_tui(kex, iso, work):
 
     srv = serve(H)
     try:
-        run_guest(ramdisk, disk, lambda: len(turns) >= 1, seconds=90,
+        # 130 s: the guest boots for 20-odd seconds and the keys are
+        # retyped until they land, so a loaded machine still gets there.
+        run_guest(ramdisk, disk, lambda: len(turns) >= 1, seconds=130,
                   keys="hi\n")
     finally:
         srv.shutdown()
@@ -406,8 +412,10 @@ def check_resolver(kex, iso, work):
         f.write(BASE_AUTORUN + '/hd0/1/GORK  ""  1200\n')
     mtools(auto, "::/SETTINGS/AUTORUN.DAT", img=ramdisk)
 
-    run_guest(ramdisk, disk, lambda: False, seconds=95, keys="hi\n",
-              key_at=55)
+    # 130 s: gork starts 12 s in (the DHCP wait) and the keys are retyped
+    # until they land.
+    run_guest(ramdisk, disk, lambda: False, seconds=130, keys="hi\n",
+              key_at=60)
     cap = mtype(disk, "::/GORKCAP.TMP") or ""
     assert "cannot resolve" not in cap, \
         "gork could not resolve %s -- the resolver is broken: %r" % (name, cap)
