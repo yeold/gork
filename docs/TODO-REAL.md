@@ -81,7 +81,7 @@ the LAN, reached through the emulator's NAT.
 
 | System | Tried in | Unproven |
 |---|---|---|
-| `gork.kex`, batch mode | The 2026-11-06 nightly LiveCD in QEMU 10, an RTL8139 on QEMU's user network; fake API on the host at 10.0.2.2, and a tool round trip reading a file off the guest's own disk (`testing/kostest.py`) | Real hardware: a real network card, KolibriOS's own drivers for it, a relay across a real network rather than QEMU's slirp, and a disk that is not a FAT image under `mtools`. No TUI yet, so only batch mode |
+| `gork.kex`, batch mode and TUI | The 2026-11-06 nightly LiveCD in QEMU 10, an RTL8139 on QEMU's user network; fake API on the host at 10.0.2.2, and a tool round trip reading a file off the guest's own disk (`testing/kostest.py`), in batch mode and in the `console.obj` window | Real hardware: a real network card, KolibriOS's own drivers for it, a relay across a real network rather than QEMU's slirp, and a disk that is not a FAT image under `mtools`. The window's geometry was measured from QEMU's screen dumps, so a real card's and a real font's sizes are unproven |
 
 ## gork-relay
 
