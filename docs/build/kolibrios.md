@@ -45,6 +45,34 @@ model = claude-sonnet-4-5
 The task is one argument, so quote it: the system splits the command line
 on spaces. There is no TUI, so a task is required.
 
+## The relay is required
+
+**`relay` must be set, and something must be listening at it.** gork on
+KolibriOS is built without TLS -- there is no OpenSSL here, and the only
+crypto library in the tree (`mbedtls.def`) is a link stub for `tcc`, whose
+`mbedtls.obj` ships nowhere -- so it cannot reach `api.anthropic.com`
+directly. Without a `relay` it exits with `no relay set`; asked for one with
+`tls:`, it says `this gork has no TLS ... reach it through a relay`.
+
+So a relay is **mandatory** for the real APIs. [gork-relay][gr] is the one to
+use: run it on another machine and point gork at it.
+
+    gork-relay api.anthropic.com            # listens on 8443, plain HTTP
+
+```
+relay = 192.168.1.10:8443
+```
+
+Anything that speaks plain HTTP and forwards gork's POST to the API works
+too -- a local model such as LM Studio's own server, or stunnel in client
+mode -- because gork only ever opens a plain HTTP connection to `relay` and
+sends `api_host`'s path through it. What it cannot do is TLS itself.
+
+The address may be a **name or a number**: the resolver works (see below), so
+`relay = lab:8443` is fine when the DNS server answers.
+
+[gr]: https://github.com/yeold/gork-relay
+
 ## What the system gives gork
 
 | gork needs | KolibriOS |
@@ -68,6 +96,23 @@ Paths are `/sys/...`, `/hd0/1/...`, `/rd/1`. There are no symbolic links
 and no permission bits, so `lstat` is `stat` and every file reads as
 0644. A path with a doubled slash does not open, which is why the HOME
 gork derives from `argv[0]` has its trailing slash taken off.
+
+## Names: the resolver
+
+`relay` may be a name. The stack has no lookup call, so `kos.c` sends one A
+query over UDP to the DNS server the stack reports, and reads the answer
+itself. Two things about it matter to whoever runs gork:
+
+- **The network must be up before gork starts.** KolibriOS leases its address
+  from DHCP, and the DNS server comes with the lease. A program started at
+  once -- an `autorun.dat` line with delay 0 -- can ask before there is a
+  lease, and then there is no DNS server to ask. gork then says
+  `cannot resolve`. Give the line a delay (`/hd0/1/GORK "" 1200` waits 12 s),
+  or use the address instead of the name.
+- **A name that does not resolve is not a gork fault.** Check `dev 1` (not
+  `dev 0`, which is the loopback) has an address and a DNS server:
+  `int 0x40` function 76, protocol 1, `bh` = device, `bl` = 4 prints the
+  server. The same call with `bl` = 2 prints the address.
 
 ## Test
 
