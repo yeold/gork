@@ -89,7 +89,7 @@ CFLAGS="-Os -fno-ident -fomit-frame-pointer -fno-stack-check
 B=$(mktemp -d "$WORK/build.XXXXXX")
 trap 'rm -rf "$B"' EXIT
 
-for c in main.c relay.c kos.c notui.c cJSON/cJSON.c; do
+for c in main.c relay.c kos.c tui.c koscurses.c kosscreen.c cJSON/cJSON.c; do
     $CC -c $CFLAGS -I. -o "$B/$(basename "$c" .c).o" "$c"
 done
 # -lc -lgcc -lc, in that order: -lgcc alone leaves __chkstk_ms and
@@ -99,7 +99,8 @@ done
 $LD -static -nostdlib -n --file-alignment=16 --section-alignment=16 \
     -T"$NB/static.lds" -L"$T/sdk/lib" -L"$T/x/win32/mingw32/lib" \
     --image-base 0 -o "$B/gork.pe" \
-    "$B/main.o" "$B/relay.o" "$B/kos.o" "$B/notui.o" "$B/cJSON.o" \
+    "$B/main.o" "$B/relay.o" "$B/kos.o" "$B/tui.o" "$B/koscurses.o" \
+    "$B/kosscreen.o" "$B/cJSON.o" \
     -lc -lgcc -lc 2>&1 | grep -v "zero vma section reloc" >&2 || true
 $OC "$B/gork.pe" -O binary "$B/gork.kex"
 

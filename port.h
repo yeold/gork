@@ -48,14 +48,15 @@
 #endif
 
 /* KolibriOS (the build passes -DGORK_KOLIBRI; kos.c has what its C library
-   lacks, kosnet.h its sockets): no Unix underneath, so one program at a
-   time, batch mode only and no run_command, as on the Mac.  No select and
-   no select on sockets either: relay.c polls recv with MSG_DONTWAIT, which
-   the stack does honour (measured 2026-11-06).  Paths are /sys/... and
-   /hd0/1/...; there are no symbolic links and no permission bits. */
+   lacks, kosnet.h its sockets, kosscreen.c the screen): no Unix
+   underneath, so one program at a time and no run_command, as on the Mac.
+   No select and no select on sockets either: relay.c polls recv with
+   MSG_DONTWAIT, which the stack does honour (measured 2026-11-06).  There
+   is no curses, but console.obj gives the TUI a window (koscurses.c).
+   Paths are /sys/... and /hd0/1/...; there are no symbolic links and no
+   permission bits. */
 #ifdef GORK_KOLIBRI
 #define GORK_NO_FORK
-#define GORK_NO_TUI
 #define GORK_NO_RUN
 #define GORK_NO_SELECT
 #define lstat          stat             /* its SDK has no symbolic links */

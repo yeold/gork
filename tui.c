@@ -30,10 +30,15 @@
 #ifdef GORK_UNICODE
 #include <locale.h>
 #endif
-#if !defined(_WIN32) && !defined(GORK_DOS16)
+#if !defined(_WIN32) && !defined(GORK_DOS16) && !defined(GORK_KOLIBRI)
 #include <termios.h>
 #endif
+#ifdef GORK_KOLIBRI
+/* No curses: the subset tui.c calls, over console.obj (kosscreen.c). */
+#include "koscurses.h"
+#else
 #include <curses.h>
+#endif
 #undef lines                    /* HP-UX: term.h macros */
 #undef columns
 #ifdef GORK_MINIX2
@@ -42,6 +47,9 @@
 
 #include "relay.h"              /* struct buf */
 #include "tui.h"
+#ifdef GORK_KOLIBRI
+#include "kosscreen.h"          /* kos_screen_end() in tui_end() */
+#endif
 
 #define HINT_IDLE  "Enter send | Up/Down history | PgUp/PgDn scroll | /new /compact /effort /mcp /quit"
 #define HINT_BUSY  "waiting for the model ... (Esc to abort)"
@@ -467,6 +475,14 @@ static void set_title(const char *title)
 
 int tui_init(const char *status, const char *title)
 {
+#ifdef GORK_KOLIBRI
+    /* console.obj gives the window, and printf still goes to the console
+       behind it: 1 and 2 are pointed at a capture file in $HOME and
+       tui_drain() moves what lands there into the pane, as the DOS build
+       does.  There is no /tmp on this system -- tmpnam() names a file
+       there and open() then fails -- so the name is built from HOME. */
+    char *name = cap_name;
+#else
 #ifdef GORK_NO_FORK
     char *name = cap_name;
 #elif defined(GORK_EMX)
@@ -475,18 +491,31 @@ int tui_init(const char *status, const char *title)
     char  name[512];
     const char *dir = getenv("TMPDIR");     /* Termux has no /tmp */
 #endif
+#endif
     int   fd;
+#ifndef GORK_KOLIBRI
     FILE *tty;
     const char *t;
+#endif
 
     status_text = status;
+#ifndef GORK_KOLIBRI
     /* Esc is a key here, not just a prefix: don't wait a second for the
        rest of an escape sequence.  ncurses reads this at init. */
     if (getenv("ESCDELAY") == NULL) putenv("ESCDELAY=50");
+#endif
     setvbuf(stdout, NULL, _IOLBF, 0);   /* before anything is printed */
 
     if (buf_init(&partial) != 0) return -1;
-#ifdef GORK_NO_FORK
+#ifdef GORK_KOLIBRI
+    {
+        char *home = getenv("HOME");
+
+        if (home == NULL || strlen(home) + 16 > sizeof cap_name) return -1;
+        sprintf(name, "%s/gorkcap.tmp", home);
+    }
+    fd = open(name, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+#elif defined(GORK_NO_FORK)
     fd = tmpnam(name) != NULL ? open(name, O_WRONLY | O_CREAT | O_EXCL, 0600)
                               : -1;
 #else
@@ -509,6 +538,7 @@ int tui_init(const char *status, const char *title)
 
     saved_out = dup(1);
     saved_err = dup(2);
+#ifndef GORK_KOLIBRI
     tty = fdopen(dup(1), "w");
 #ifdef _WIN32
     /* PDCurses would draw in a second screen buffer, which Windows 9x
@@ -528,6 +558,15 @@ int tui_init(const char *status, const char *title)
         close(fd);
         return -1;
     }
+#else
+    /* The window is the screen: console.obj draws into it directly, so
+       there is nothing to take over and no terminal to set up. */
+    if (cap_rfd < 0 || saved_out < 0 || saved_err < 0 ||
+        initscr() == ERR) {
+        close(fd);
+        return -1;
+    }
+#endif
 
     fflush(stdout);
     fflush(stderr);
@@ -535,6 +574,7 @@ int tui_init(const char *status, const char *title)
     dup2(fd, 2);
     close(fd);
 
+#ifndef GORK_KOLIBRI
     cbreak();
     noecho();
     keypad(stdscr, TRUE);
@@ -543,6 +583,9 @@ int tui_init(const char *status, const char *title)
        black. */
     t = getenv("TERM");
     dim_attr = t != NULL && strncmp(t, "qansi", 5) == 0 ? A_NORMAL : A_DIM;
+#else
+    dim_attr = A_DIM;
+#endif
     style_attr[ST_USER]   = A_BOLD;
     style_attr[ST_TEXT]   = A_NORMAL;
     style_attr[ST_TOOL]   = dim_attr;
@@ -558,11 +601,13 @@ int tui_init(const char *status, const char *title)
     }
 #endif
 
+#ifndef GORK_KOLIBRI
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);
 
     term = tty;
     set_title(title);
+#endif
     active = 1;
     draw();
     return 0;
@@ -572,6 +617,10 @@ void tui_end(void)
 {
     if (!active) return;
     active = 0;
+#ifdef GORK_KOLIBRI
+    /* the window stays, marked [Finished]: the answer is still there */
+    kos_screen_end();
+#else
 #if defined(GORK_NO_FORK) || defined(GORK_EMX)   /* PDCurses: no alternate
                                                     screen to switch back from */
     clear();
@@ -582,6 +631,7 @@ void tui_end(void)
         fflush(term);
     }
     endwin();
+#endif /* !GORK_KOLIBRI */
     fflush(stdout);
     fflush(stderr);
     dup2(saved_out, 1);
@@ -902,6 +952,10 @@ int tui_confirm(const char *title, const char *detail)
    reader that tells them apart would have to steal the prompts' input. */
 void tui_suspend(void)
 {
+#ifdef GORK_KOLIBRI
+    /* no shell and no commands (GORK_NO_RUN), so nothing to hand over */
+    return;
+#else
 #if !defined(_WIN32) && !defined(GORK_DOS16) && !defined(GORK_EMX)
     struct termios t;
 #endif
@@ -930,16 +984,19 @@ void tui_suspend(void)
         tcsetattr(0, TCSANOW, &t);
     }
 #endif
+#endif /* !GORK_KOLIBRI */
 }
 
 void tui_resume(void)
 {
     if (!active) return;
+#ifndef GORK_KOLIBRI
     reset_prog_mode();
     /* A wheel notch while a command had the terminal left the tail of its
        escape sequence in the input queue: its Esc went to the command as the
        interrupt key.  Dropped here, or it is typed into the next line. */
     flushinp();
+#endif
     hint_text = HINT_BUSY;
     clearok(curscr, TRUE);
     draw();

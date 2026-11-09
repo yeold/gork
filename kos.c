@@ -613,6 +613,20 @@ int setenv(const char *name, const char *value, int overwrite)
     return putenv(buf);
 }
 
+/* No permission bits: the mode is not a thing here, so it is ignored. */
+int mkdir(const char *path, mode_t mode)
+{
+    int err;
+
+    (void) mode;
+    err = _ksys_mkdir(path);
+    if (err != 0) {
+        errno = err == 5 ? ENOENT : EIO;
+        return -1;
+    }
+    return 0;
+}
+
 /* No permission bits and no fchmod: the mode of an existing file is not a
    thing on this system, so this says nothing was wrong. */
 int chmod(const char *path, mode_t mode)
@@ -636,20 +650,79 @@ void kos_delay_ms(int ms)
     _ksys_delay((uint32_t) (ms < 10 ? 1 : ms / 10));
 }
 
-/* No processes, so no fds to duplicate: run_command is compiled out
-   (GORK_NO_RUN) and nothing else in gork calls these.  They are here
-   because main.c's DOS path mentions them. */
+/* No processes, so nothing to fork: but file descriptors are real here (the
+   SDK's io table), and tui.c dup()s 1 and 2 to point them at its capture
+   file, so these copy an entry the way POSIX does. */
 int dup(int fd)
 {
-    (void) fd;
-    errno = EMFILE;
-    return -1;
+    int n;
+
+    /* 1 and 2 are the console: a write hook and no name, so a name is not
+       what makes an entry valid. */
+    if (fd < 0 || fd >= 64 ||
+        (__io_tab[fd].name == NULL && __io_tab[fd].write == NULL &&
+         __io_tab[fd].read == NULL)) {
+        errno = EBADF;
+        return -1;
+    }
+    if ((n = __io_alloc()) < 0) {
+        errno = EMFILE;
+        return -1;
+    }
+    __io_tab[n].name = __io_tab[fd].name != NULL
+                       ? strdup(__io_tab[fd].name) : NULL;
+    __io_tab[n].offset = __io_tab[fd].offset;
+    __io_tab[n].mode = __io_tab[fd].mode;
+    __io_tab[n].read = __io_tab[fd].read;
+    __io_tab[n].write = __io_tab[fd].write;
+    return n;
 }
 
+/* Write at end of file whatever the entry's offset says.  The SDK's own
+   write hook writes at ioh->offset and each entry has its own, so two
+   handles on one file -- tui.c's 1 and 2, both pointing at its capture
+   file -- would overwrite each other. */
+static int kos_append(const char *path, const void *buff, size_t offset,
+                      size_t count, size_t *writes)
+{
+    ksys_file_info_t info;
+    size_t           done = 0;
+
+    (void) offset;
+    if (_ksys_file_info(path, &info) != 0) return 5;     /* not found */
+    if (_ksys_file_write(path, info.size, (uint32_t) count, buff).status
+        != 0)
+        return 10;                                      /* access denied */
+    done = count;
+    if (writes != NULL) *writes = done;
+    return 0;
+}
+
+/* Point `to` at what `fd` has.  A file handle's copy appends, so writes
+   through 1 and 2 both land after what is already there; a console handle
+   (1 and 2 before the capture file replaces them) is copied as it is. */
 int dup2(int fd, int to)
 {
+    if (fd < 0 || fd >= 64 || to < 0 || to >= 64) {
+        errno = EBADF;
+        return -1;
+    }
+    if (fd == to) return to;
+    __io_tab[to].name = __io_tab[fd].name != NULL
+                        ? strdup(__io_tab[fd].name) : NULL;
+    __io_tab[to].mode = __io_tab[fd].mode;
+    __io_tab[to].read = __io_tab[fd].read;
+    __io_tab[to].write = __io_tab[fd].name != NULL ? kos_append
+                                                   : __io_tab[fd].write;
+    __io_tab[to].offset = __io_tab[fd].offset;
+    return to;
+}
+
+/* The SDK's writes go straight to the kernel's file system calls: there is
+   no buffer to commit.  tui.c's DOS path calls this to make a second handle
+   see what the first appended. */
+int fsync(int fd)
+{
     (void) fd;
-    (void) to;
-    errno = EMFILE;
-    return -1;
+    return 0;
 }
