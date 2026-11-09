@@ -171,14 +171,21 @@ unsigned int inet_addr(const char *s)
                            part[0]);
 }
 
-/* The DNS server's address, or 0 if the stack has none. */
+/* The DNS server's address, or 0 if the stack has none.  Device 0 is the
+   loopback, whose DNS address is always 0, so ask each device until one
+   answers: DHCP's lease and its DNS server land on the real card. */
 static unsigned int dns_server(void)
 {
-    unsigned int r;
+    unsigned dev;
 
-    __asm__ __volatile__("int $0x40" : "=a"(r)
-        : "a"(76), "b"((1u << 16) | (0 << 8) | 4));
-    return r;
+    for (dev = 0; dev < 4; dev++) {
+        unsigned int r;
+
+        __asm__ __volatile__("int $0x40" : "=a"(r)
+            : "a"(76), "b"((1u << 16) | (dev << 8) | 4));
+        if (r != 0 && r != (unsigned int) -1) return r;
+    }
+    return 0;
 }
 
 struct dns_hdr {
@@ -212,12 +219,17 @@ static int dns_name(const char *host, unsigned char *out, int size)
 static unsigned int dns_parse(const unsigned char *p, int len, int id)
 {
     struct dns_hdr h;
+    unsigned int flags;
     int i, off;
 
     if (len < (int) sizeof h) return 0;
     memcpy(&h, p, sizeof h);
     if (h.id != (unsigned short) id || h.an == 0) return 0;
-    if (ntohs(h.flags) != 0x8180) return 0;         /* one answer, no error */
+    /* The response bit set (0x8000) and RCODE 0 (the low nibble): not the
+       exact 0x8180, as a server that ignores RD echoes 0x8100.  NXDOMAIN
+       (RCODE 3) and a server error must not look like a failed parse only. */
+    flags = ntohs(h.flags);
+    if ((flags & 0x8000) == 0 || (flags & 0x000f) != 0) return 0;
     off = (int) sizeof h;
     for (i = 0; i < (int) ntohs(h.qd); i++) {       /* the question */
         while (off < len && p[off] != 0) {
@@ -237,7 +249,14 @@ static unsigned int dns_parse(const unsigned char *p, int len, int id)
         if (p[off] == 0 && p[off + 1] == 1) {        /* A, IN */
             unsigned int a;
 
-            memcpy(&a, p + off + 10, 4);
+            /* The four bytes are in network order on the wire, and the
+               stack's sockaddr wants them in the same order on this
+               little-endian machine: a plain memcpy would hand back
+               243.147.66.172 for 172.66.147.243. */
+            a = ((unsigned int) p[off + 10]      ) |
+                ((unsigned int) p[off + 11] <<  8) |
+                ((unsigned int) p[off + 12] << 16) |
+                ((unsigned int) p[off + 13] << 24);
             return a;
         }
         off += 10 + (int) (p[off + 8] << 8 | p[off + 9]);
@@ -275,8 +294,33 @@ static unsigned int dns_lookup(const char *host)
         int got;
 
         if (s < 0) return 0;
-        if (send(s, q, (size_t) n, 0) < 0 ||
-            (got = (int) recv(s, buf, sizeof buf, 0)) <= 0) {
+        /* send() takes no address: it goes where the socket is connected.
+           Without this the query went nowhere and recv() waited forever. */
+        if (connect(s, (struct sockaddr *) &to, sizeof to) != 0) {
+            close(s);
+            continue;
+        }
+        if (send(s, q, (size_t) n, 0) < 0) {
+            close(s);
+            continue;
+        }
+        /* Poll for the reply: the socket is non-blocking (recv's MSG_DONTWAIT,
+           as relay.c does) because there is no select here.  50 ms x 20 = 1 s. */
+        got = -1;
+        {
+            int k;
+
+            for (k = 0; k < 20; k++) {
+                got = (int) recv(s, buf, sizeof buf, MSG_DONTWAIT);
+                if (got > 0) break;
+                {   /* int 0x40 function 5: ebx in 1/100 s */
+                    int t;
+                    __asm__ __volatile__("int $0x40" : "=a"(t)
+                        : "a"(5), "b"(5));
+                }
+            }
+        }
+        if (got <= 0) {
             close(s);
             continue;
         }
