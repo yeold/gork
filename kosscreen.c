@@ -24,10 +24,9 @@
 
 /* console.obj's exports are __stdcall: the callee pops the arguments.  A
    pointer declared without it makes the caller pop them too, and the stack
-   goes 20 bytes off per call -- it survives con_init() and dies on the
+   goes 20 bytes off per call -- it survives the first call and dies on the
    return into initscr(). */
 #define STDCALL __attribute__((stdcall))
-static void     (STDCALL *con_init)(int, int, int, int, const char *);
 static void     (STDCALL *con_exit)(int);
 static void     (STDCALL *con_cls)(void);
 static void     (STDCALL *con_write_string)(const char *, unsigned);
@@ -35,6 +34,7 @@ static void     (STDCALL *con_set_cursor_pos)(int, int);
 static int      (STDCALL *con_kbhit)(void);
 static unsigned short (STDCALL *con_getch2)(void);
 static unsigned (STDCALL *con_set_flags)(unsigned);
+static void     (STDCALL *con_set_title)(const char *);
 
 static int      rows = 25, cols = 80;
 static unsigned style = KOSS_STYLE_PLAIN;
@@ -54,7 +54,6 @@ int kos_screen_init(const char *title)
     void *lib = _ksys_dlopen("/sys/lib/console.obj");
 
     if (lib == NULL) return -1;
-    sym(lib, "con_init", (void **) &con_init);
     sym(lib, "con_exit", (void **) &con_exit);
     sym(lib, "con_cls", (void **) &con_cls);
     sym(lib, "con_write_string", (void **) &con_write_string);
@@ -62,16 +61,24 @@ int kos_screen_init(const char *title)
     sym(lib, "con_kbhit", (void **) &con_kbhit);
     sym(lib, "con_getch2", (void **) &con_getch2);
     sym(lib, "con_set_flags", (void **) &con_set_flags);
-    if (con_init == NULL || con_cls == NULL || con_write_string == NULL ||
-        con_set_cursor_pos == NULL || con_set_flags == NULL)
+    sym(lib, "con_set_title", (void **) &con_set_title);
+    if (con_cls == NULL || con_write_string == NULL ||
+        con_set_cursor_pos == NULL || con_set_flags == NULL ||
+        con_set_title == NULL)
         return -1;
 
-    /* An 80x25 window on a console 80 rows deep: the whole chat is redrawn
-       each frame, so the console's own scrollback is not used.  The window
-       is 25 rows high whatever the console is, so `rows` is 25 too -- a
-       taller value writes below the window, onto the desktop. */
-    con_init(80, 25, KOSS_MAX_COLS, KOSS_MAX_ROWS,
-             title != NULL ? title : "gork");
+    /* An 80x25 window, the SDK libc's own: it makes one before main (the
+       app header says subsystem 3), so taking that one over instead of
+       calling con_init() again is what keeps the keys coming.  Two windows
+       of one thread, and the desktop hands the keys to whichever it stacked
+       on top -- measured, about one boot in four got none.  Its con_init
+       asked for the same 80x25 this uses, so the title is all that is left.
+
+       The whole chat is redrawn each frame, so the console's own scrollback
+       is not used, and the window is 25 rows high whatever the console is:
+       `rows` is 25 too, as a taller value writes below it, onto the
+       desktop. */
+    con_set_title(title != NULL ? title : "gork");
     cols = KOSS_MAX_COLS;
     rows = 25;
     memset(cell, ' ', sizeof cell);

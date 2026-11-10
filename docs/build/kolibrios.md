@@ -120,6 +120,19 @@ itself. Two things about it matter to whoever runs gork:
 
 `testing/kostest.py` boots the LiveCD in QEMU with an RTL8139, runs gork
 against a fake API on the host, and reads the result back off the disk
-image. It needs QEMU, `mtools` and the LiveCD ISO; see the script for
-where it looks. `testing/koscheck.c` is a self-check of `kos.c` alone,
-built the same way, for when the port itself is what is wrong.
+image: a tool_use round trip, the TUI in its window, and the resolver.
+It needs QEMU, `mtools` and the LiveCD ISO; see the script for where it
+looks. `testing/koscheck.c` is a self-check of `kos.c` alone, built the
+same way, for when the port itself is what is wrong.
+
+**A second window took the keys, one boot in four.** The SDK's libc makes
+an 80x25 console window of its own before `main` (the app header says
+subsystem 3, so `__libc_init` calls `__init_conio()`), and `kosscreen.c`
+used to call `con_init()` again, which made a *second* window. Two windows
+of one thread: the desktop hands the keys to whichever it stacked on top,
+and in some boots that was the empty one -- gork's pane drew fine and took
+nothing. `kos_screen_init()` now reuses the libc's window (only
+`con_set_title()`, no `con_init()`), measured on the pinned LiveCD: 11 of
+11 boots took the keys, against roughly three of four before. `kostest.py`
+still retries a check that comes up having done nothing at all, since a
+guest that starts nothing is a separate, rarer flake.

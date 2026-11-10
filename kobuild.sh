@@ -27,11 +27,13 @@ SDK=sdk-28-10-16.7z
 BASE=https://raw.githubusercontent.com/Egor00f/KolibriOS-gcc-toolchain-data/main
 # The newlib headers and the linker script come from the kolibrios tree.
 # git.kolibrios.org refuses an archive download, so it is GitHub's mirror,
-# and the whole tree (166 MB) for 3.7 MB of it: fetched once into WORK and
-# checksum-pinned.  KolibriOS's master moves, so this pin is what makes two
-# builds the same tree -- when it stops matching, update it on purpose.
-REPO=https://github.com/kolibrios/kolibrios/archive/refs/heads/master.tar.gz
-REPO_SUM=607e92f9378d2476118a6deb8285a74afdc41d78ac4631e0c593c9955587b184
+# and the whole tree (166 MB) for 3.7 MB of it: fetched once into WORK.
+# A commit, not a branch: the mirror's master became main on 2026-11-09,
+# and a branch archive is a new tree every night -- a build that pins one
+# fails its checksum the next morning.  When this one stops matching,
+# update it on purpose.
+REPO=https://github.com/kolibrios/kolibrios/archive/af1d6dc98049c593407d58f4ac2f20c8b377b5b0.tar.gz
+REPO_SUM=9ef06c0876ea0b254d857515952c0f34df7f096c9afe45ca10dd0ab12c71c888
 
 mkdir -p "$OUT" "$WORK"
 OUT=$(cd "$OUT" && pwd)
@@ -59,7 +61,7 @@ if [ ! -x "$KOS32/x/win32/bin/kos32-gcc" ]; then
         done
     fi
     # the newlib headers and the linker script come from the kolibrios tree
-    f=$WORK/kolibrios-master.tar.gz
+    f=$WORK/kolibrios.tar.gz
     if [ ! -f "$f" ]; then
         curl -fsSL -o "$f" "$REPO"
     fi

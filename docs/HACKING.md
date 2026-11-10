@@ -175,8 +175,9 @@ II, given a Mac ROM (docs/build/mac.md).
 
 `kobuild.sh [OUT] [WORK]` cross-builds gork for KolibriOS with
 `kos32-gcc`, fetched into WORK the first time, and `testing/kostest.py
-ZIP` boots the LiveCD in QEMU and runs a tool_use round trip against a
-fake API on the host (docs/build/kolibrios.md). `kos.c` is that port's C
+ZIP` boots the LiveCD in QEMU and runs a tool_use round trip, the TUI and
+the resolver against a fake API on the host
+(docs/build/kolibrios.md). `kos.c` is that port's C
 library, as `barebox/libc.c` is for barebox: the SDK lacks `opendir`,
 `realpath`, `getcwd` and `putenv`, its `getenv` is a stub, and its `open`
 reports a missing file as `EACCES`.

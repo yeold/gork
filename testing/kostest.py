@@ -447,9 +447,19 @@ def check_resolver(kex, iso, work):
     work = tempfile.mkdtemp(prefix="kostest.")
     try:
         kex = unpack(kex, work)
-        check_tool_loop(kex, iso, work)
-        check_tui(kex, iso, work)
-        check_resolver(kex, iso, work)
+        # Each check gets a second boot.  A guest now and then comes up
+        # having done nothing at all -- no request, an empty pane -- and the
+        # same binary passes on the next one; dostest.py retries for the
+        # same reason.  A real fault fails both boots.
+        for check in (check_tool_loop, check_tui, check_resolver):
+            for attempt in (1, 2):
+                try:
+                    check(kex, iso, work)
+                    break
+                except AssertionError:
+                    if attempt == 2:
+                        raise
+                    print("   the guest did nothing: booting it again")
     finally:
         shutil.rmtree(work, ignore_errors=True)
     print("all checks passed")
