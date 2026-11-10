@@ -85,9 +85,10 @@ reachable from C. These have them and are not listed above.
    itself should be small.
 4. ZealOS or Shrine: a small HolyC client rather than a port; check the
    network and the TCP client API in QEMU first.
-5. KolibriOS: **done, batch mode and TUI (2026-11-09)** — `kobuild.sh`
-   builds it, `testing/kostest.py` runs a tool_use round trip in QEMU in
-   both. What is left is a run on real hardware; see the row above.
+5. KolibriOS: **done, batch mode and TUI (2026-11-09), and in Jenkins
+   (2026-11-10)** — `kobuild.sh` builds it, `testing/kostest.py` runs a
+   tool_use round trip, the TUI and the resolver in QEMU. What is left is
+   a run on real hardware; see the row above.
 
 Set aside for now: AIX on POWER (AIX 5.1 in QEMU has no working network;
 AIX 7.2 media is IBM's licensed software), ArcaOS (a current commercial
