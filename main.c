@@ -3915,18 +3915,12 @@ int main(int argc, char **argv)
     }
 #endif
 
-#ifdef GORK_TUI
-    if (argc == 1) {
-        const char *status = "gork";
-        if (tui_init(status, "gork " VERSION) == 0) {
-            interactive_mode = 1;
-            done = interactive(&c) == 0;
-            tui_end();
-        } else {
-            return -1;
-        }
-    } else
-#else
+    /* The TUI is started by interactive(), below, once the rules and the
+       skill index are in: it used to be started here as well, and the
+       second tui_init() then took dup(1) -- the capture file -- for the
+       terminal, so every frame after the first went into that file and the
+       screen looked frozen.  A build without a TUI has nothing to start. */
+#ifndef GORK_TUI
     if (argc == 1) {
         fprintf(stderr, "gork: this build has no TUI: give the task on the "
                         "command line\n");
