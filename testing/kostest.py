@@ -22,6 +22,25 @@ autorun.dat starts gork directly, and every result is a file on the disk.
 import glob, hashlib, http.server, json, os, re, shutil, subprocess, sys
 import tempfile, threading, time, urllib.request, zipfile, socket
 
+# The LiveCD's own autorun.dat lines: the drivers and the network, without
+# its SHELL line.  gork's own start goes after them.
+BASE_AUTORUN = (
+    "/SYS/SETUP              BOOT 0\n"
+    "/SYS/LOADDRV            RDC  0\n"
+    "/SYS/@TASKBAR           \"\"   0\n"
+    "/SYS/ESKIN              \"\"   0\n"
+    "/SYS/@ICON              \"\"   0\n"
+    "/SYS/TMPDISK            A0   0\n"
+    "/SYS/@RESHARE           \"\"   0\n"
+    "/SYS/LOADDRV            SDHCI 0\n"
+    "/SYS/@DOCKY             \"\"   0\n"
+    "/SYS/NETWORK/NETCFG     A    0\n"
+    "/SYS/NETWORK/@ZEROCONF  \"\"   0\n"
+    "/SYS/@SS                ASSM 0\n"
+    "/SYS/@VOLUME            \"\"   0\n"
+    "/SYS/SEARCHAP           \"\"   0\n"
+    "/SYS/@HA                \"\"   0\n")
+
 BINARY = sys.argv[1] if len(sys.argv) > 1 else None
 PORT = 8098
 VM = os.path.join(os.environ.get("GORK_VM",
