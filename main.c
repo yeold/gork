@@ -2104,9 +2104,11 @@ static void report_api_error(int status, const char *body)
 /* trust                                                              */
 /* ------------------------------------------------------------------ */
 
+#ifdef GORK_TUI
 /* ~/.gork/trusted holds "trust <dir>" or "edits <dir>" lines; a trusted
    directory covers everything below it.  Returns 0 (unknown), 1 (trusted)
-   or 2 (trusted, edits need no approval). */
+   or 2 (trusted, edits need no approval).  The TUI asks; a batch build
+   has consent on the command line and never reads this file. */
 static int trust_level(const char *file)
 {
     FILE *f = fopen(file, "r");
@@ -2170,6 +2172,7 @@ static int ask_trust(const char *file, const char *home)
                         "be asked again\n", file);
     return lvl;
 }
+#endif /* GORK_TUI */
 
 /* ------------------------------------------------------------------ */
 /* the loop                                                           */
