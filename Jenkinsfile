@@ -220,17 +220,17 @@ docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro debian:stable sh -
                         sh """
                         GR="\$HOME/.cache/gork-grub" && mkdir -p "\$GR"
 # bookworm, not stable: GRUB 2.14's Makefile.in runs `automake-1.16'
-// and its aclocal.m4 is 1.16.5's, so trixie's 1.17 refuses
-// the build (Error 127 from `missing', then Error 63) for x64 and aa64 too.
-docker run --rm -e TAG_NAME -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out -v \"\$GR\":/work debian:bookworm sh -ec '
+# and its aclocal.m4 is 1.16.5's, so trixie's 1.17 refuses
+# the build (Error 127 from `missing', then Error 63) for x64 and aa64 too.
+docker run --rm -e TAG_NAME -v \\\"\\$PWD\\\":/src:ro -v \\\"\\$PWD/out\\\":/out -v \\\"\\$GR\\\":/work debian:bookworm sh -ec '
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends git gcc libc6-dev binutils make bison flex gawk autoconf autoconf-archive automake autopoint gettext python3 pkg-config xz-utils patch zip curl ca-certificates gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu gcc-powerpc-linux-gnu binutils-powerpc-linux-gnu >/dev/null
     cp -r /src /tmp/src && cd /tmp/src
-    sh grubbuild.sh /out /work x64 && sh grubbuild.sh /out /work aa64 && sh grubbuild.sh /out /work i386 && sh grubbuild.sh /out /work of && chown -R '"\$(id -u):\$(id -g)"' /out /work'
+    sh grubbuild.sh /out /work x64 && sh grubbuild.sh /out /work aa64 && sh grubbuild.sh /out /work i386 && sh grubbuild.sh /out /work of && chown -R '\"\\$(id -u):\\$(id -g)\"' /out /work'
 # and boot them under OVMF and AAVMF in QEMU against the fake API
-// (and the i386 and of ones over TFTP, which need qemu-system-i386
-// and qemu-system-ppc64)
-docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro debian:bookworm sh -ec '
+# (and the i386 and of ones over TFTP, which need qemu-system-i386
+# and qemu-system-ppc64)
+docker run --rm -v \\\"\\$PWD\\\":/src:ro -v \\\"\\$PWD/out\\\":/out:ro debian:bookworm sh -ec '
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends qemu-system-x86 ovmf qemu-system-arm qemu-efi-aarch64 qemu-system-ppc mtools dosfstools python3 gcc libc6-dev >/dev/null
     gcc -o /tmp/fakeapi /src/testing/fakeapi.c
@@ -261,7 +261,7 @@ if [ ! -f "\$MC/q800.rom" ]; then
     exit 0
 fi
 # System 7.5.3 from the Internet Archive, kept in
-// the cache; Basilisk II is in contrib
+# the cache; Basilisk II is in contrib
 docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro -v \"\$MC\":/mc debian:stable sh -ec '
     sed -i "s/Components: main/Components: main contrib/\" /etc/apt/sources.list.d/debian.sources
     apt-get -qq update
@@ -275,15 +275,15 @@ docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro -v \"\$MC\":/mc de
                         """
                     }
                 }
-                // gork for KolibriOS: cross-built with kos32-gcc, fetched
-                // into the cache the first time (the toolchain, and the
-                // pinned LiveCD ISO), then booted in QEMU against the fake
-                // API.  Batch mode and the TUI, and the resolver.
-                stage('kolibrios') {
+                # gork for KolibriOS: cross-built with kos32-gcc, fetched
+                # into the cache the first time (the toolchain, and the
+                # pinned LiveCD ISO), then booted in QEMU against the fake
+                # API.  Batch mode and the TUI, and the resolver.
+                                stage('kolibrios') {
                                     steps {
-                                        // build/ and vm/ in the cache, not the cache itself:
-                                        // kobuild.sh empties the tree it unpacks into, and
-                                        // that must not be where kostest.py keeps its ISO
+                                        # build/ and vm/ in the cache, not the cache itself:
+                                        # kobuild.sh empties the tree it unpacks into, and
+                                        # that must not be where kostest.py keeps its ISO
                                         sh """
                         KC=\$HOME/.cache/gork-kos && mkdir -p \$KC/build \$KC/vm
 docker run --rm -e TAG_NAME -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out -v \"\$KC\":/work debian:stable sh -ec '

@@ -443,6 +443,8 @@ def check_resolver(kex, iso, work):
     print("ok: gork resolved %s and reached connect" % name)
 
 
+def main():
+    iso = find_iso()
     kex = find_binary()
     work = tempfile.mkdtemp(prefix="kostest.")
     try:
