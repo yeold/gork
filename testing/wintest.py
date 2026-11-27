@@ -411,7 +411,7 @@ def plain(b):
 def check_tui_save_load():
     """The TUI on a pty: trust, a turn, and the replies to /effort, /save,
     /new and /load, which only show if stderr reaches the chat pane."""
-    if not WINE:
+    if not (WINE or os.environ.get("GORK_WINE")):
         print("skip: TUI (needs a console)")
         return
     import pty

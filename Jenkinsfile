@@ -178,16 +178,16 @@ docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro -v \"\$DL\":/dl de
     sh winbuild.sh /out && chown -R '"\$(id -u):\$(id -g)"' /out'
 # and run it: one gork.exe for 9x and NT, here under Wine,
 # with a gork-relay in front of every fake API
-docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro debian:stable sh -ec '
+docker run --rm -v \\"$PWD\\":/src:ro -v \\"$PWD/out\\":/out:ro debian:stable sh -ec '
     dpkg --add-architecture i386
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends wine wine32:i386 unzip python3 ca-certificates curl gcc libc6-dev make libssl-dev socat >/dev/null
     mkdir /tmp/w /tmp/wn && cd /tmp/w && unzip -q /out/gork-*-win32-legacy.zip
     cd /tmp/wn && unzip -q /out/gork-*-win32-legacy-nonet.zip
-    cd /src && export GORK_RELAY=\$(sh testing/getrelay.sh) &&
-        python3 testing/wintest.py wine /tmp/w/gork.exe &&
-        python3 testing/wintest.py wine /tmp/w/gorknt3.exe &&
-        GORK_NONET=1 python3 testing/wintest.py wine /tmp/wn/gork.exe &&
+    cd /src && export GORK_RELAY=\\$(sh testing/getrelay.sh) GORK_WINE=1 && \
+        python3 testing/wintest.py wine /tmp/w/gork.exe && \
+        python3 testing/wintest.py wine /tmp/w/gorknt3.exe && \
+        GORK_NONET=1 python3 testing/wintest.py wine /tmp/wn/gork.exe && \
         GORK_NONET=1 python3 testing/wintest.py wine /tmp/wn/gorknt3.exe'
                         """
                     }
