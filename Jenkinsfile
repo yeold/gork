@@ -261,7 +261,7 @@ if [ ! -f "\$MC/q800.rom" ]; then
     exit 0
 fi
 # System 7.5.3 from the Internet Archive, kept in
-// the cache; Basilisk II is in contrib
+# the cache; Basilisk II is in contrib
 docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro -v \"\$MC\":/mc debian:stable sh -ec '
     sed -i "s/Components: main/Components: main contrib/\" /etc/apt/sources.list.d/debian.sources
     apt-get -qq update
