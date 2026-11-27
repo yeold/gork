@@ -284,22 +284,22 @@ docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro -v \"\$MC\":/mc de
                                         // build/ and vm/ in the cache, not the cache itself:
                                         // kobuild.sh empties the tree it unpacks into, and
                                         // that must not be where kostest.py keeps its ISO
-                                        sh """ 
-                                        KC="$HOME/.cache/gork-kos" && mkdir -p "$KC/build" "$KC/vm"
-                docker run --rm -e TAG_NAME -v "$PWD":/src:ro -v "$PWD/out":/out -v "$KC":/work debian:stable sh -ec '
-                    apt-get -qq update
-                    DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends git build-essential p7zip-full zip curl ca-certificates file libmpc3 libmpfr6 >/dev/null
-                    cp -r /src /tmp/src && cd /tmp/src
-                    sh kobuild.sh /out /work/build && chown -R "$(id -u):$(id -g)" /out /work'
-                # and boot it in QEMU against the fake API
-                docker run --rm -v "$PWD":/src:ro -v "$PWD/out":/out:ro -v "$KC":/work debian:stable sh -ec '
-                    apt-get -qq update
-                    DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends qemu-system-x86 mtools python3 p7zip-full ca-certificates curl >/dev/null
-                    rc=0
-                    cd /src && GORK_VM=/work/vm python3 testing/kostest.py /out/gork-*-kolibrios.zip || rc=$?
-                    chown -R "$(id -u):$(id -g)" /work
-                    exit $rc'
-                                        """
+                                        sh """
+                        KC=\$HOME/.cache/gork-kos && mkdir -p \$KC/build \$KC/vm
+docker run --rm -e TAG_NAME -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out -v \"\$KC\":/work debian:stable sh -ec '
+    apt-get -qq update
+    DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends git build-essential p7zip-full zip curl ca-certificates file libmpc3 libmpfr6 >/dev/null
+    cp -r /src /tmp/src && cd /tmp/src
+    sh kobuild.sh /out /work/build && chown -R "\$(id -u):\$(id -g)" /out /work'
+# and boot it in QEMU against the fake API
+docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro -v \"\$KC\":/work debian:stable sh -ec '
+    apt-get -qq update
+    DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends qemu-system-x86 mtools python3 p7zip-full ca-certificates curl >/dev/null
+    rc=0
+    cd /src && GORK_VM=/work/vm python3 testing/kostest.py /out/gork-*-kolibrios.zip || rc=\$?
+    chown -R "\$(id -u):\$(id -g)" /work
+    exit \$rc'
+                        """
                                     }
                                 }
                 // The BSD packages, and the UEFI programs in the same
