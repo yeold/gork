@@ -3647,8 +3647,11 @@ int main(int argc, char **argv)
     const char *colon;
 #endif
     char        relay_host[256], skills_path[PATH_MAX], mcp_path[PATH_MAX];
-    char        trust_path[PATH_MAX];
-    int         done, lvl, rc;
+    int         done, rc;
+#ifdef GORK_TUI
+    char        trust_path[PATH_MAX];   /* the trust prompt is the TUI's */
+    int         lvl;
+#endif
 
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         printf("gork %s\n", VERSION);
@@ -3899,6 +3902,20 @@ int main(int argc, char **argv)
     home = getenv("HOME");
 
 #ifdef GORK_TUI
+    /* Interactive only: a task on the command line is consent already.
+       This has to come before tui_init(): the question goes to the plain
+       terminal, and nothing from this directory (GORK.md, .gork/skills)
+       may be read into the prompt before it is answered. */
+    if (argc == 1 && home != NULL &&
+        join(trust_path, sizeof trust_path, home, "/" DOT_GORK "/trusted") == 0) {
+        lvl = trust_level(trust_path);
+        if (lvl == 0) lvl = ask_trust(trust_path, home);
+        if (lvl == 0) return 1;
+        trust_edits = lvl == 2;
+    }
+#endif
+
+#ifdef GORK_TUI
     if (argc == 1) {
         const char *status = "gork";
         if (tui_init(status, "gork " VERSION) == 0) {
@@ -3916,15 +3933,6 @@ int main(int argc, char **argv)
         return 2;
     }
 #endif
-    /* Interactive only: a task on the command line is consent already. */
-    if (argc == 1 && home != NULL &&
-        join(trust_path, sizeof trust_path, home, "/" DOT_GORK "/trusted") == 0) {
-        lvl = trust_level(trust_path);
-        if (lvl == 0) lvl = ask_trust(trust_path, home);
-        if (lvl == 0) return 1;
-        trust_edits = lvl == 2;
-    }
-
     /* System prompt = ~/.gork/GORK.md, GORK.md (or else AGENTS.md), then
        the skill index. */
     if (buf_init(&rules) != 0) {
