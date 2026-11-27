@@ -545,11 +545,17 @@ class Guest:
         return "\n".join(r for r in rows if r)
 
     def wait(self, pattern, secs=40):
-        """Wait until the screen matches `pattern`; return the screen."""
+        """Wait until a line of the screen matches `pattern`; return it.
+
+        re.MULTILINE, because the screen is several rows and the patterns
+        are written per line ("^C:\\W>$").  Without it `^` only means the
+        start of the whole screen, so a prompt that follows the echo of a
+        command never matched and the check failed on a screen showing
+        exactly what it was waiting for."""
         end = time.time() + secs
         while time.time() < end:
             s = self.screen()
-            if re.search(pattern, s):
+            if re.search(pattern, s, re.M):
                 return s
             time.sleep(0.5)
         raise AssertionError("no %r on screen:\n%s" % (pattern, self.screen()))
