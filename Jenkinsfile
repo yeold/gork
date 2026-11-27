@@ -37,7 +37,7 @@ docker run --rm -e TAG_NAME -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out debian:st
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y git build-essential autoconf automake libncurses-dev >/dev/null
     cp -r /src /tmp/src && cd /tmp/src
     autoreconf -i && ./configure --enable-tui --enable-mcp --enable-acp && make dist
-    cp gork-*.tar.gz /out/ && chown -R '"\$(id -u):\$(id -g)"' /out'
+    cp gork-*.tar.gz /out/ && chown -R '"\\$(id -u):\\$(id -g)"' /out'
                 """
             }
         }
@@ -53,7 +53,7 @@ docker run --rm -e TAG_NAME -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out debian:st
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends git build-essential autoconf automake libncurses-dev python3 ca-certificates curl libssl-dev openssl >/dev/null
     cp -r /src /tmp/src && cd /tmp/src && autoreconf -i
-    export GORK_RELAY=\$(sh testing/getrelay.sh)
+    export GORK_RELAY=\\$(sh testing/getrelay.sh)
     for o in --disable-tui --disable-mcp --with-openssl --with-serial; do
         echo "== \$o"
         mkdir /tmp/b\$o && cd /tmp/b\$o && /tmp/src/configure \$o --enable-acp >/dev/null && make
@@ -83,11 +83,11 @@ docker run --rm -e TAG_NAME -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out debian:st
                         docker run --rm -v \"\$PWD/out\":/out fedora:latest sh -ec '
     dnf -yq install rpm-build gcc make ncurses-devel ncurses-static
     # the source tarball, not the Linux and BSD binaries beside it
-    rpmbuild -ta "\$(ls /out/gork-*.tar.gz | grep -vE -- \"-(linux|freebsd|netbsd|openbsd)-\")" --define "_topdir /tmp/rpm"
+    rpmbuild -ta "\\$(ls /out/gork-*.tar.gz | grep -vE -- \"-(linux|freebsd|netbsd|openbsd)-\")" --define "_topdir /tmp/rpm"
     # curses must be static or the package runs only
     # on Fedora (see gork.spec)
     ! rpm -qp --requires /tmp/rpm/RPMS/*/gork-[0-9]*.rpm | grep -q libncurses
-    cp /tmp/rpm/SRPMS/*.rpm /tmp/rpm/RPMS/*/*.rpm /out/ && chown -R '"\$(id -u):\$(id -g)"' /out'
+    cp /tmp/rpm/SRPMS/*.rpm /tmp/rpm/RPMS/*/*.rpm /out/ && chown -R '"\\$(id -u):\\$(id -g)"' /out'
                         """
                     }
                 }
@@ -106,13 +106,13 @@ docker run --rm -e TAG_NAME -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out debian:st
         libc6-dev-ppc64el-cross libc6-dev-powerpc-cross libc6-dev-m68k-cross \
         libc6-dev-hppa-cross >/dev/null
     cp -r /src /tmp/src && cd /tmp/src
-    sh linuxbuild.sh /out && chown -R '"\$(id -u):\$(id -g)"' /out'
+    sh linuxbuild.sh /out && chown -R '"\\$(id -u):\\$(id -g)"' /out'
 # and run each: the whole suite, under qemu-user, with
 # a gork-relay in front of every fake API
 docker run --rm -v \\"$PWD\\":/src:ro -v \\"$PWD/out\\":/out:ro debian:stable sh -ec '
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends python3 qemu-user-static ca-certificates curl gcc libc6-dev make libssl-dev >/dev/null
-    cd /src && GORK_RELAY=\$(sh testing/getrelay.sh) GORK_QEMU_USER=1 sh testing/linuxtest.sh /out'
+    cd /src && GORK_RELAY=\\$(sh testing/getrelay.sh) GORK_QEMU_USER=1 sh testing/linuxtest.sh /out'
                         """
                     }
                 }
@@ -123,7 +123,7 @@ docker run --rm -v \\"$PWD\\":/src:ro -v \\"$PWD/out\\":/out:ro debian:stable sh
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y git curl ca-certificates bzip2 unzip zip make >/dev/null
     cp -r /src /tmp/src && cd /tmp/src
-    sh dosbuild.sh /out && chown -R '"\$(id -u):\$(id -g)"' /out'
+    sh dosbuild.sh /out && chown -R '"\\$(id -u):\\$(id -g)"' /out'
 # and run it: FreeDOS in QEMU against a fake API, with
 # a gork-relay for the SPX check.  FreeDOS's zips are
 # kept in DL, as ibiblio is down now and then.
@@ -134,10 +134,10 @@ docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro -v \"\$DL\":/dl de
     mkdir -p /tmp/vm/dostest && cp /dl/*.zip /tmp/vm/dostest/ 2>/dev/null || :
     rc=0
     # then the -nonet zip, over COM1 to gork-relay -S
-    cd /src && relay=\$(sh testing/getrelay.sh) && GORK_RELAY=\$relay GORK_VM=/tmp/vm python3 testing/dostest.py /out/gork-*-dos.zip &&
+    cd /src && relay=\\$(sh testing/getrelay.sh) && GORK_RELAY=\$relay GORK_VM=/tmp/vm python3 testing/dostest.py /out/gork-*-dos.zip &&
         GORK_RELAY=\$relay GORK_VM=/tmp/vm python3 testing/dostest.py /out/gork-*-dos-nonet.zip || rc=\$?
     cp /tmp/vm/dostest/*.zip /dl/ 2>/dev/null || :
-    chown -R '"\$(id -u):\$(id -g)"' /dl
+    chown -R '"\\$(id -u):\\$(id -g)"' /dl
     exit \$rc'
                         """
                     }
@@ -149,7 +149,7 @@ docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro -v \"\$DL\":/dl de
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y git curl ca-certificates xz-utils zip >/dev/null
     cp -r /src /tmp/src && cd /tmp/src
-    sh dos16build.sh /out && chown -R '"\$(id -u):\$(id -g)"' /out'
+    sh dos16build.sh /out && chown -R '"\\$(id -u):\\$(id -g)"' /out'
 # the same checks as for the 32-bit one, with the
 # address from DHCP here; then on an 8086 and a 286
 # in DOSBox-X.  FreeDOS's zips kept in DL, as for dos.
@@ -159,11 +159,11 @@ docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro -v \"\$DL\":/dl de
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends qemu-system-x86 mtools unzip python3 ca-certificates curl gcc libc6-dev make libssl-dev dosbox-x >/dev/null
     mkdir -p /tmp/vm/dostest && cp /dl/*.zip /tmp/vm/dostest/ 2>/dev/null || :
     rc=0
-    cd /src && relay=\$(sh testing/getrelay.sh) && GORK_RELAY=\$relay GORK_DOS_DHCP=1 GORK_VM=/tmp/vm python3 testing/dostest.py /out/gork-*-dos16.zip &&
+    cd /src && relay=\\$(sh testing/getrelay.sh) && GORK_RELAY=\$relay GORK_DOS_DHCP=1 GORK_VM=/tmp/vm python3 testing/dostest.py /out/gork-*-dos16.zip &&
         GORK_RELAY=\$relay GORK_VM=/tmp/vm python3 testing/dostest.py /out/gork-*-dos16-nonet.zip &&
         GORK_VM=/tmp/vm python3 testing/dosboxtest.py /out/gork-*-dos16.zip || rc=\$?
     cp /tmp/vm/dostest/*.zip /dl/ 2>/dev/null || :
-    chown -R '"\$(id -u):\$(id -g)"' /dl
+    chown -R '"\\$(id -u):\\$(id -g)"' /dl
     exit \$rc'
                         """
                     }
@@ -175,7 +175,7 @@ docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro -v \"\$DL\":/dl de
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends git gcc-mingw-w64-i686 curl ca-certificates zip make >/dev/null
     cp -r /src /tmp/src && cd /tmp/src
-    sh winbuild.sh /out && chown -R '"\$(id -u):\$(id -g)"' /out'
+    sh winbuild.sh /out && chown -R '"\\$(id -u):\\$(id -g)"' /out'
 # and run it: one gork.exe for 9x and NT, here under Wine,
 # with a gork-relay in front of every fake API
 docker run --rm -v \\"$PWD\\":/src:ro -v \\"$PWD/out\\":/out:ro debian:stable sh -ec '
@@ -202,7 +202,7 @@ docker run --rm -e TAG_NAME -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out -v \"\$BB
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends git gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu gcc libc6-dev make bison flex libssl-dev bc lzop lz4 zstd python3 xz-utils file pkg-config zip curl ca-certificates >/dev/null
     cp -r /src /tmp/src && cd /tmp/src
-    sh bareboxbuild.sh /out /work && chown -R '"\$(id -u):\$(id -g)"' /out /work'
+    sh bareboxbuild.sh /out /work && chown -R '"\\$(id -u):\\$(id -g)"' /out /work'
 # and boot it in QEMU against the fake API
 docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro debian:stable sh -ec '
     apt-get -qq update
@@ -226,7 +226,7 @@ docker run --rm -e TAG_NAME -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out -v \"\$GR
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends git gcc libc6-dev binutils make bison flex gawk autoconf autoconf-archive automake autopoint gettext python3 pkg-config xz-utils patch zip curl ca-certificates gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu gcc-powerpc-linux-gnu binutils-powerpc-linux-gnu >/dev/null
     cp -r /src /tmp/src && cd /tmp/src
-    sh grubbuild.sh /out /work x64 && sh grubbuild.sh /out /work aa64 && sh grubbuild.sh /out /work i386 && sh grubbuild.sh /out /work of && chown -R '"\$(id -u):\$(id -g)"' /out /work'
+    sh grubbuild.sh /out /work x64 && sh grubbuild.sh /out /work aa64 && sh grubbuild.sh /out /work i386 && sh grubbuild.sh /out /work of && chown -R '"\\$(id -u):\\$(id -g)"' /out /work'
 # and boot them under OVMF and AAVMF in QEMU against the fake API
 # (and the i386 and of ones over TFTP, which need qemu-system-i386
 # and qemu-system-ppc64)
@@ -255,7 +255,7 @@ docker run --rm -e TAG_NAME -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out -v \"\$MC
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends git ca-certificates build-essential cmake bison flex texinfo ruby libgmp-dev libmpfr-dev libmpc-dev libboost-all-dev zlib1g-dev python3 zip >/dev/null
     cp -r /src /tmp/src && cd /tmp/src
-    sh macbuild.sh /out /work && chown -R '"\$(id -u):\$(id -g)"' /out /work'
+    sh macbuild.sh /out /work && chown -R '"\\$(id -u):\\$(id -g)"' /out /work'
 if [ ! -f "\$MC/q800.rom" ]; then
     echo "mac: no ROM in \$MC/q800.rom: not run"
     exit 0
@@ -270,7 +270,7 @@ docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro -v \"\$MC\":/mc de
     gcc -o /tmp/fakeapi /src/testing/fakeapi.c
     rc=0
     cd /src && GORK_VM=/mc/vm python3 testing/mactest.py /out/gork-*-mac68k.zip /tmp/fakeapi /mc/q800.rom || rc=\$?
-    chown -R '"\$(id -u):\$(id -g)"' /mc
+    chown -R '"\\$(id -u):\\$(id -g)"' /mc
     exit \$rc'
                         """
                     }
@@ -290,14 +290,14 @@ docker run --rm -e TAG_NAME -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out -v \"\$KC
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends git build-essential p7zip-full zip curl ca-certificates file libmpc3 libmpfr6 >/dev/null
     cp -r /src /tmp/src && cd /tmp/src
-    sh kobuild.sh /out /work/build && chown -R '"\$(id -u):\$(id -g)"' /out /work'
+    sh kobuild.sh /out /work/build && chown -R '"\\$(id -u):\\$(id -g)"' /out /work'
 # and boot it in QEMU against the fake API
 docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro -v \"\$KC\":/work debian:stable sh -ec '
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends qemu-system-x86 mtools python3 p7zip-full ca-certificates curl >/dev/null
     rc=0
     cd /src && GORK_VM=/work/vm python3 testing/kostest.py /out/gork-*-kolibrios.zip || rc=\$?
-    chown -R '"\$(id -u):\$(id -g)"' /work
+    chown -R '"\\$(id -u):\\$(id -g)"' /work
     exit \$rc'
                         """
                     }
@@ -320,7 +320,7 @@ docker run --rm -e TAG_NAME -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out -v \"\$BW
     // failed this stage on master #53 (ziDA8CYD: No such file or directory)
     mkdir -p /tmp/src && tar -C /src --exclude=./out -cf - . | tar -C /tmp/src -xf - && cd /tmp/src
     sh bsdbuild.sh /out /work && sh uefibuild.sh /out /tmp/uefi &&
-        chown -R '"\$(id -u):\$(id -g)"' /out /work'
+        chown -R '"\\$(id -u):\\$(id -g)"' /out /work'
 # and run each on its own system: the official VM
 // image, booted in QEMU, the checks of testing/vmcheck.sh
 docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro -v \"\$BW\":/work debian:stable sh -ec '
@@ -343,8 +343,8 @@ docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro -v \"\$BW\":/work 
     done
     // the -nonet one, over COM2 to gork-relay -S
     echo "== uefi-nonet x64"
-    GORK_RELAY=\$(sh testing/getrelay.sh) TMPDIR=/work/tmp python3 testing/uefitest.py /out/gork-*-uefi-nonet.zip /tmp/fakeapi x64 || rc=1
-    chown -R '"\$(id -u):\$(id -g)"' /work
+    GORK_RELAY=\\$(sh testing/getrelay.sh) TMPDIR=/work/tmp python3 testing/uefitest.py /out/gork-*-uefi-nonet.zip /tmp/fakeapi x64 || rc=1
+    chown -R '"\\$(id -u):\\$(id -g)"' /work
     exit \$rc'
                         """
                     }
@@ -355,9 +355,9 @@ docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro -v \"\$BW\":/work 
                         docker run --rm -v \"\$PWD/out\":/out debian:stable sh -ec '
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential debhelper libncurses-dev >/dev/null
-    mkdir /tmp/deb && tar xzf "\$(ls /out/gork-*.tar.gz | grep -vE -- \"-(linux|freebsd|netbsd|openbsd)-\")" -C /tmp/deb
+    mkdir /tmp/deb && tar xzf "\\$(ls /out/gork-*.tar.gz | grep -vE -- \"-(linux|freebsd|netbsd|openbsd)-\")" -C /tmp/deb
     cd /tmp/deb/gork-* && dpkg-buildpackage -us -uc
-    cd /tmp/deb && cp *.deb *.dsc *.tar.xz *.buildinfo *.changes /out/ && chown -R '"\$(id -u):\$(id -g)"' /out'
+    cd /tmp/deb && cp *.deb *.dsc *.tar.xz *.buildinfo *.changes /out/ && chown -R '"\\$(id -u):\\$(id -g)"' /out'
                         """
                     }
                 }
