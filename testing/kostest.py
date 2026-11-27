@@ -190,18 +190,23 @@ def run_guest(ramdisk, disk, done, seconds=90, keys=None, key_at=40):
     seconds after boot that happens, which a run started with an autorun
     delay needs to be later.
     """
+    mon = "/tmp/qemu-monitor-%d" % os.getpid()
     p = subprocess.Popen(["qemu-system-i386", "-m", "256",
                           "-drive", "file=%s,format=raw,if=floppy" % ramdisk,
                           "-boot", "a",
                           "-drive", "file=%s,format=raw,if=ide" % disk,
                           "-netdev", "user,id=n0",
                           "-device", "rtl8139,netdev=n0",
+                          # the keys go through this socket, so qemu has to
+                          # be told to make it: without -monitor there is
+                          # nothing to connect to and every keypress is
+                          # dropped by the connect() below, silently.
+                          "-monitor", "unix:%s,server,nowait" % mon,
                           "-display", "none", "-no-reboot"],
                          stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL)
     end = time.time() + seconds
-    typed = False
-    mon = "/tmp/qemu-monitor-%d" % os.getpid()
+    sent = 0
     next_type = 0.0
     try:
         while time.time() < end:
@@ -227,9 +232,14 @@ def run_guest(ramdisk, disk, done, seconds=90, keys=None, key_at=40):
                         time.sleep(0.4)
                     time.sleep(1)
                     s.close()
+                    sent = sent + 1
                 except OSError:
                     pass
             time.sleep(1)
+        if keys and sent == 0:
+            raise AssertionError(
+                "the QEMU monitor at %s never took the keys: nothing was "
+                "typed into the guest" % mon)
         return False
     finally:
         p.kill()
