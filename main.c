@@ -243,8 +243,13 @@ const char *VERSION_STR = VERSION;
 #define WB "wb"
 #endif
 
-/* Windows, OS/2 and UEFI file names do not tell upper case from lower. */
-#if defined(_WIN32) || defined(GORK_EMX) || defined(GORK_EFI)
+/* Windows, OS/2, UEFI and KolibriOS file names do not tell upper case from
+   lower -- KolibriOS's own getcwd() answers /RD/1 for the ramdisk -- so a
+   path compared against one of those must not either.  The SDK has no
+   strnicmp, so KolibriOS uses POSIX's strncasecmp. */
+#if defined(GORK_KOLIBRI)
+#define PATHNCMP strncasecmp
+#elif defined(_WIN32) || defined(GORK_EMX) || defined(GORK_EFI)
 #define PATHNCMP strnicmp
 #else
 #define PATHNCMP strncmp
@@ -3240,6 +3245,7 @@ int run_task(const struct conn *c, cJSON *messages)
                             "anything; try asking again\n");
 
         cJSON_Delete(root);
+        tui_drain();                /* the last turn's text, into the pane */
         return 1;
     }
 

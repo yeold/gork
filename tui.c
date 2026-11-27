@@ -992,11 +992,11 @@ void tui_resume(void)
     if (!active) return;
 #ifndef GORK_KOLIBRI
     reset_prog_mode();
+#endif
     /* A wheel notch while a command had the terminal left the tail of its
        escape sequence in the input queue: its Esc went to the command as the
        interrupt key.  Dropped here, or it is typed into the next line. */
     flushinp();
-#endif
     hint_text = HINT_BUSY;
     clearok(curscr, TRUE);
     draw();
