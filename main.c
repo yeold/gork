@@ -3096,8 +3096,10 @@ oom:
     return -1;
 }
 
-/* /mcp TUI command: list, stop, restart MCP servers. */
-#ifndef GORK_BARE
+/* /mcp TUI command: list, stop, restart MCP servers.  Not in a build
+   without mcp.c (--without-mcp, or a platform with no fork): there is
+   nothing to list, and main.c is the only file that would need to know. */
+#if !defined(GORK_BARE) && !defined(GORK_NO_MCP)
 static void mcp_tui_command(const char *arg)
 {
     int n, i, si;
@@ -3167,7 +3169,7 @@ static void mcp_tui_command(const char *arg)
 
     fprintf(stderr, "gork: usage: /mcp [list|stop N|restart N|restart-all]\n");
 }
-#endif /* !GORK_BARE */
+#endif /* !GORK_BARE && !GORK_NO_MCP */
 
 /* Run turns until the model stops asking for tools.  Returns 1 if the task
    finished, -1 if it stopped at max_turns, 0 on any failure (already
@@ -3531,7 +3533,7 @@ static int interactive(const struct conn *c)
             relay_abort = NULL;
             continue;
         }
-#ifndef GORK_BARE
+#if !defined(GORK_BARE) && !defined(GORK_NO_MCP)
         if (strncmp(line, "/mcp", 4) == 0 &&
             (line[4] == '\0' || line[4] == ' ')) {
             mcp_tui_command(trim(line + 4));
