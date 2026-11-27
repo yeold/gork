@@ -76,6 +76,9 @@
 #include "tui.h"
 #include "mcp.h"
 #include "acp.h"
+#ifdef GORK_A2A
+#include "a2a.h"
+#endif
 #include "cJSON/cJSON.h"
 
 /* GNU/Hurd has no path length limit, so no PATH_MAX.
@@ -174,8 +177,10 @@ char *os2_realpath(const char *path, char *out)
 #define VERSION GORK_VERSION
 #endif
 #ifndef VERSION
-#define VERSION "1.6.2"
+#define VERSION "1.7.0"
 #endif
+
+const char *VERSION_STR = VERSION;
 
 /* DOS (DJGPP) has 8.3 file names: no leading dot, one extension.  Windows
    gets the same names: COMMAND.COM on Windows 98 cannot copy to a name
@@ -364,7 +369,7 @@ static char *kstrdup(const char *s)
 enum { CFG_RELAY, CFG_MODEL, CFG_HOST, CFG_PATH, CFG_KEY, CFG_ALLOW,
        CFG_TURNS, CFG_RETRIES, CFG_WINDOW, CFG_COMPACT, CFG_EFFORT,
        CFG_TIMEOUT, CFG_PROTOCOL, CFG_STREAM, CFG_CA_FILE, CFG_TLS_VERIFY,
-       NCFG };
+       CFG_A2A_TOKEN, NCFG };
 
 static const struct {
     const char *name, *env, *fallback;
@@ -384,7 +389,8 @@ static const struct {
     { "protocol", "AGENT_PROTOCOL",   "anthropic"         },
     { "stream",  "AGENT_STREAM",      "auto"              },
     { "ca_file", "AGENT_CA_FILE",     NULL                },
-    { "tls_verify", "AGENT_TLS_VERIFY", "yes"             }
+    { "tls_verify", "AGENT_TLS_VERIFY", "yes"             },
+    { "a2a_token", "A2A_TOKEN",       NULL                }
 };
 
 /* `protocol = openai`: speak chat completions instead of the Messages API. */
@@ -1141,6 +1147,16 @@ static int aborted;
 static int acp_mode;                    /* set by acp_run(): no TUI, no prompts */
 static int acp_wanted;                  /* --acp was given on the command line */
 static const char *acp_kind(const char *name);
+
+/* A2A front end: --a2a PORT, gork as a remote agent server. */
+#ifdef GORK_A2A
+static int a2a_wanted;                  /* --a2a was given on the command line */
+static int a2a_port;                    /* port for A2A server */
+static int a2a_trust;                   /* --a2a-trust: auto-approve */
+int a2a_trust_mode;                     /* passed to a2a_serve() */
+char *a2a_bearer_token;                 /* from config, passed to a2a.c */
+const struct conn *a2a_global_conn;     /* for A2A tasks */
+#endif
 #endif
 /*
  * Runs anything the model asks, as the user running gork -- which is why
@@ -1914,7 +1930,7 @@ static int append_message(cJSON *messages, const char *role, cJSON *content)
     return 0;
 }
 
-static int append_text_message(cJSON *messages, const char *role,
+int append_text_message(cJSON *messages, const char *role,
                                const char *text)
 {
     cJSON *content = cJSON_CreateString(text);
@@ -3072,10 +3088,83 @@ oom:
     return -1;
 }
 
+/* /mcp TUI command: list, stop, restart MCP servers. */
+#ifndef GORK_BARE
+static void mcp_tui_command(const char *arg)
+{
+    int n, i, si;
+    const char *name, *proto;
+
+    if (arg == NULL || *arg == '\0') {
+        /* list servers */
+        n = mcp_server_count();
+        if (n == 0) {
+            fprintf(stderr, "gork: no MCP servers configured\n");
+            return;
+        }
+        fprintf(stderr, "gork: %d MCP server(s):\n", n);
+        for (i = 0; i < n; i++) {
+            name = mcp_server_name(i);
+            proto = mcp_server_proto(i);
+            fprintf(stderr, "  [%d] %s  (%s)  proto=%s  tools=%d  %s\n",
+                    i, name,
+                    mcp_server_type(i) ? "http" : "stdio",
+                    proto,
+                    mcp_server_tool_count(i),
+                    mcp_server_status(i) ? "DEAD" : "alive");
+        }
+        return;
+    }
+
+    if (strcmp(arg, "list") == 0) {
+        mcp_tui_command("");  /* reuse list logic */
+        return;
+    }
+
+    if (strncmp(arg, "stop ", 5) == 0) {
+        si = atoi(arg + 5);
+        if (si < 0 || si >= mcp_server_count()) {
+            fprintf(stderr, "gork: invalid server index %d\n", si);
+            return;
+        }
+        if (mcp_server_status(si)) {
+            fprintf(stderr, "gork: server %d already stopped\n", si);
+            return;
+        }
+        if (mcp_restart_server(si) == 0)
+            fprintf(stderr, "gork: server %d stopped\n", si);
+        else
+            fprintf(stderr, "gork: failed to stop server %d\n", si);
+        return;
+    }
+
+    if (strncmp(arg, "restart ", 8) == 0) {
+        si = atoi(arg + 8);
+        if (si < 0 || si >= mcp_server_count()) {
+            fprintf(stderr, "gork: invalid server index %d\n", si);
+            return;
+        }
+        if (!mcp_server_status(si)) {
+            fprintf(stderr, "gork: server %d is running; use 'stop' first\n", si);
+            return;
+        }
+        fprintf(stderr, "gork: restart not fully implemented; restart gork to reconnect\n");
+        return;
+    }
+
+    if (strcmp(arg, "restart-all") == 0) {
+        fprintf(stderr, "gork: restart-all not fully implemented; restart gork to reconnect\n");
+        return;
+    }
+
+    fprintf(stderr, "gork: usage: /mcp [list|stop N|restart N|restart-all]\n");
+}
+#endif /* !GORK_BARE */
+
 /* Run turns until the model stops asking for tools.  Returns 1 if the task
    finished, -1 if it stopped at max_turns, 0 on any failure (already
    reported on stderr). */
-static int run_task(const struct conn *c, cJSON *messages)
+int run_task(const struct conn *c, cJSON *messages)
 {
     cJSON      *root, *content, *stop, *results;
     int         turn, said;
@@ -3433,6 +3522,14 @@ static int interactive(const struct conn *c)
             relay_abort = NULL;
             continue;
         }
+#ifndef GORK_BARE
+        if (strncmp(line, "/mcp", 4) == 0 &&
+            (line[4] == '\0' || line[4] == ' ')) {
+            mcp_tui_command(trim(line + 4));
+            relay_abort = NULL;
+            continue;
+        }
+#endif
 
         n = cJSON_GetArraySize(messages);
         before = compactions;
@@ -3516,6 +3613,10 @@ static void print_help(const char *prog)
     printf("--acp: speak the Agent Client Protocol on stdin/stdout, as an "
            "editor's agent.\n");
 #endif
+#ifdef GORK_A2A
+    printf("--a2a PORT: serve Agent2Agent on TCP PORT (default 8445).\n");
+    printf("--a2a --trust PORT: same, but auto-approve all operations.\n");
+#endif
     printf("\nSettings: %s, `key = value`, or the variable shown; the\n"
            "variable beats the file.  An empty `default` takes the "
            "model's own.\n\n", conf_hint);
@@ -3557,7 +3658,26 @@ int main(int argc, char **argv)
         acp_wanted = 1;
     else
 #endif
-    if (argc > 2) {
+    if (argc == 3 && strcmp(argv[1], "--a2a") == 0) {
+#ifdef GORK_A2A
+        a2a_wanted = 1;
+        a2a_port = atoi(argv[2]);
+        if (a2a_port <= 0) a2a_port = 8445;
+#else
+        fprintf(stderr, "gork: A2A not enabled in this build\n");
+        return 2;
+#endif
+    } else if (argc == 4 && strcmp(argv[1], "--a2a") == 0 && strcmp(argv[2], "--trust") == 0) {
+#ifdef GORK_A2A
+        a2a_wanted = 1;
+        a2a_trust = 1;
+        a2a_port = atoi(argv[3]);
+        if (a2a_port <= 0) a2a_port = 8445;
+#else
+        fprintf(stderr, "gork: A2A not enabled in this build\n");
+        return 2;
+#endif
+    } else if (argc > 2) {
         fprintf(stderr, "usage: %s [\"task\" | --acp | --help | "
                         "--version]\n", argv[0]);
         return 2;
@@ -3837,6 +3957,22 @@ int main(int argc, char **argv)
             if (c.mcp_config != NULL) mcp_start(c.mcp_config);
             done = acp_serve(&h) == 0;
         } else
+#ifdef GORK_A2A
+        if (a2a_wanted) {
+            report_overrides();
+            if (c.mcp_config != NULL) mcp_start(c.mcp_config);
+            /* The connection needs a proper relay for A2A tasks */
+            if (c.relay_host[0] == '\0') {
+                fprintf(stderr, "gork: A2A requires a relay (set relay = host:port in config)\n");
+                done = 0;
+            } else {
+                a2a_global_conn = &c;
+                a2a_bearer_token = (char *)cfg(CFG_A2A_TOKEN);
+                a2a_trust_mode = a2a_trust;
+                done = a2a_serve(a2a_port) == 0;
+            }
+        } else
+#endif
 #endif
         {
 #ifdef _WIN32   /* the command line is in the ANSI code page */

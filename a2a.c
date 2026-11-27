@@ -15,6 +15,7 @@
  * Not for GORK_NO_FORK, GORK_BARE, --with-serial, firmware builds.
  */
 #ifndef GORK_NO_FORK
+#ifdef GORK_A2A
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,6 +25,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <errno.h>
+#include <time.h>
 
 #include "port.h"
 #include "a2a.h"
@@ -35,6 +37,19 @@
 #define A2A_MAX_TASKS  64
 #define A2A_PORT_DEFAULT 8445
 #define A2A_VERSION "1.0"
+
+/* ------------------------------------------------------------------ global state */
+
+extern int a2a_trust_mode;          /* --a2a-trust: auto-approve */
+extern char *a2a_bearer_token;      /* from config */
+extern const struct conn *a2a_global_conn; /* for tasks */
+
+#include "a2a.h"   /* for a2a_serve(), etc. */
+
+extern const char *VERSION_STR;       /* from main.c */
+
+extern int append_text_message(cJSON *messages, const char *role, const char *text);
+extern int run_task(const struct conn *c, cJSON *messages);
 
 /* ------------------------------------------------------------------ task */
 
@@ -121,7 +136,123 @@ static const char *a2a_agent_card =
     "  \"supportedInterfaces\": [\"jsonrpc\"]"
     "}";
 
-/* ------------------------------------------------------------------ JSON-RPC */
+/* ------------------------------------------------------------------ forward declarations */
+
+static void a2a_send_json(int fd, cJSON *obj);
+static void a2a_send_error(int fd, cJSON *id, int code, const char *msg);
+static void a2a_send_result(int fd, cJSON *id, cJSON *result);
+static void a2a_send_404(int fd);
+static void a2a_send_401(int fd);
+static void a2a_send_agent_card(int fd);
+static int a2a_read_request_line(int fd, struct buf *buf, char **method, char **path);
+static int a2a_read_headers(int fd, struct buf *buf, char **auth_header);
+static int a2a_check_auth(const char *auth_header);
+static cJSON *a2a_extract_text(cJSON *parts);
+
+/* ------------------------------------------------------------------ HTTP helpers */
+
+static int a2a_read_request_line(int fd, struct buf *buf, char **method, char **path)
+{
+    char chunk[4096];
+    ssize_t n;
+    while ((n = read(fd, chunk, sizeof chunk)) > 0) {
+        if (buf_add(buf, chunk, n) != 0) return -1;
+        char *eol = strstr(buf->p, "\r\n");
+        if (eol) {
+            *eol = '\0';
+            char *p = buf->p;
+            char *method_start = p;
+            p = strchr(p, ' ');
+            if (!p) return 0;
+            *p++ = '\0';
+            char *path_start = p;
+            p = strchr(p, ' ');
+            if (!p) return 0;
+            *p = '\0';
+            *method = a2a_strdup(method_start);
+            *path = a2a_strdup(path_start);
+            memmove(buf->p, eol + 2, buf->len - (eol - buf->p) - 2 + 1);
+            buf->len -= (eol - buf->p) + 2;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int a2a_read_headers(int fd, struct buf *buf, char **auth_header)
+{
+    char chunk[4096];
+    ssize_t n;
+
+    /* First, process whatever is already in the buffer (headers from first read) */
+    while (1) {
+        char *eol = strstr(buf->p, "\r\n");
+        if (eol && eol == buf->p) { /* empty line = end of headers */
+            memmove(buf->p, eol + 2, buf->len - (eol - buf->p) - 2 + 1);
+            buf->len -= (eol - buf->p) + 2;
+            return 1;
+        }
+        if (eol) {
+            char *line = buf->p;
+            *eol = '\0';
+            if (strncasecmp(line, "Authorization:", 14) == 0) {
+                char *p = line + 14;
+                while (*p == ' ' || *p == '\t')
+                    p++;
+                *auth_header = a2a_strdup(p);
+            }
+            memmove(buf->p, eol + 2, buf->len - (eol - buf->p) - 2 + 1);
+            buf->len -= (eol - buf->p) + 2;
+        } else {
+            break; /* no complete header line in buffer */
+        }
+    }
+
+    /* Buffer exhausted, read more from socket */
+    while ((n = read(fd, chunk, sizeof chunk)) > 0) {
+        if (buf_add(buf, chunk, n) != 0) return -1;
+        while (1) {
+            char *eol = strstr(buf->p, "\r\n");
+            if (eol && eol == buf->p) { /* empty line = end of headers */
+                memmove(buf->p, eol + 2, buf->len - (eol - buf->p) - 2 + 1);
+                buf->len -= (eol - buf->p) + 2;
+                return 1;
+            }
+            if (eol) {
+                char *line = buf->p;
+                *eol = '\0';
+                if (strncasecmp(line, "Authorization:", 14) == 0) {
+                    char *p = line + 14;
+                    while (*p == ' ' || *p == '\t')
+                        p++;
+                    *auth_header = a2a_strdup(p);
+                }
+                memmove(buf->p, eol + 2, buf->len - (eol - buf->p) - 2 + 1);
+                buf->len -= (eol - buf->p) + 2;
+            } else {
+                break;
+            }
+        }
+    }
+    return 0;
+}
+
+static int a2a_check_auth(const char *auth_header)
+{
+    if (!a2a_bearer_token) return 1; /* no auth configured */
+    if (!auth_header) return 0;
+    if (strncasecmp(auth_header, "Bearer ", 7) != 0) return 0;
+    return strcmp(auth_header + 7, a2a_bearer_token) == 0;
+}
+
+static void a2a_send_agent_card(int fd)
+{
+    cJSON *card = cJSON_Parse(a2a_agent_card);
+    if (!card) return;
+    /* inject version */
+    cJSON_ReplaceItemInObject(card, "version", cJSON_CreateString(VERSION_STR));
+    a2a_send_json(fd, card);
+}
 
 static void a2a_send_json(int fd, cJSON *obj)
 {
@@ -163,6 +294,18 @@ static void a2a_send_result(int fd, cJSON *id, cJSON *result)
     if (id) cJSON_AddItemToObject(obj, "id", cJSON_Duplicate(id, 1));
     cJSON_AddItemToObject(obj, "result", result);
     a2a_send_json(fd, obj);
+}
+
+static void a2a_send_404(int fd)
+{
+    const char *resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    (void) write(fd, resp, strlen(resp));
+}
+
+static void a2a_send_401(int fd)
+{
+    const char *resp = "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Bearer\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    (void) write(fd, resp, strlen(resp));
 }
 
 /* ------------------------------------------------------------------ message/send */
@@ -217,6 +360,7 @@ static void a2a_handle_message_send(int fd, cJSON *id, cJSON *params)
         task->messages = cJSON_CreateArray();
         task->has_artifact = 0;
         task->artifact_text = NULL;
+        task->conn = a2a_global_conn;  /* use global connection with confinement */
     }
     task->status = a2a_strdup("working");
 
@@ -228,8 +372,8 @@ static void a2a_handle_message_send(int fd, cJSON *id, cJSON *params)
     cJSON_Delete(text);
 
     /* run the task synchronously (could be async with push later) */
-    const char *stop = run_task(task->conn, task->messages);
-    if (stop && strcmp(stop, "end_turn") != 0 && strcmp(stop, "max_turn_requests") != 0) {
+    int rc = run_task(task->conn, task->messages);
+    if (rc != 1) {
         task->status = a2a_strdup("failed");
         a2a_send_error(fd, id, -32603, "task failed");
         return;
@@ -264,6 +408,7 @@ static void a2a_handle_message_send(int fd, cJSON *id, cJSON *params)
     cJSON_AddStringToObject(res, "contextId", task->context_id);
     cJSON_AddStringToObject(res, "status", task->status);
     if (task->has_artifact) {
+        cJSON *artifacts = cJSON_CreateArray();
         cJSON *art = cJSON_CreateObject();
         cJSON *p = cJSON_CreateArray();
         cJSON *ct = cJSON_CreateObject();
@@ -271,7 +416,8 @@ static void a2a_handle_message_send(int fd, cJSON *id, cJSON *params)
         cJSON_AddStringToObject(ct, "text", task->artifact_text);
         cJSON_AddItemToArray(p, ct);
         cJSON_AddItemToObject(art, "parts", p);
-        cJSON_AddItemToObject(res, "artifacts", art);
+        cJSON_AddItemToArray(artifacts, art);
+        cJSON_AddItemToObject(res, "artifacts", artifacts);
     }
     a2a_send_result(fd, id, res);
 }
@@ -289,6 +435,7 @@ static void a2a_handle_tasks_get(int fd, cJSON *id, cJSON *params)
     cJSON_AddStringToObject(res, "contextId", task->context_id);
     cJSON_AddStringToObject(res, "status", task->status);
     if (task->has_artifact) {
+        cJSON *artifacts = cJSON_CreateArray();
         cJSON *art = cJSON_CreateObject();
         cJSON *p = cJSON_CreateArray();
         cJSON *ct = cJSON_CreateObject();
@@ -296,7 +443,8 @@ static void a2a_handle_tasks_get(int fd, cJSON *id, cJSON *params)
         cJSON_AddStringToObject(ct, "text", task->artifact_text);
         cJSON_AddItemToArray(p, ct);
         cJSON_AddItemToObject(art, "parts", p);
-        cJSON_AddItemToObject(res, "artifacts", art);
+        cJSON_AddItemToArray(artifacts, art);
+        cJSON_AddItemToObject(res, "artifacts", artifacts);
     }
     a2a_send_result(fd, id, res);
 }
@@ -370,18 +518,51 @@ int a2a_serve(int port)
     for (;;) {
         int fd = accept(sock, NULL, NULL);
         if (fd < 0) continue;
-        cJSON *req = NULL;
-        if (a2a_read_request(fd, &req) == 1 && req) {
-            /* check .well-known/agent-card.json path first */
-            /* (simplified: just dispatch JSON-RPC) */
-            a2a_dispatch(fd, req);
-            cJSON_Delete(req);
+        struct buf buf;
+        if (buf_init(&buf) != 0) { close(fd); continue; }
+        char *method = NULL, *path = NULL;
+        if (a2a_read_request_line(fd, &buf, &method, &path) != 1) { buf_free(&buf); close(fd); continue; }
+        char *auth_header = NULL;
+        if (a2a_read_headers(fd, &buf, &auth_header) != 1) { buf_free(&buf); free(auth_header); free(path); free(method); close(fd); continue; }
+        /* Check auth for all endpoints except agent card */
+        if (strcmp(path, "/.well-known/agent-card.json") != 0) {
+            if (!a2a_check_auth(auth_header)) {
+                free(auth_header);
+                a2a_send_401(fd);
+                buf_free(&buf);
+                free(path);
+                free(method);
+                close(fd);
+                continue;
+            }
         }
+        free(auth_header);
+        if (strcmp(path, "/.well-known/agent-card.json") == 0 &&
+            (strcmp(method, "GET") == 0 || strcmp(method, "POST") == 0)) {
+            a2a_send_agent_card(fd);
+        } else if (strcmp(method, "POST") == 0 && strcmp(path, "/") == 0) {
+            cJSON *req = cJSON_Parse(buf.p);
+            if (req) {
+                a2a_dispatch(fd, req);
+                cJSON_Delete(req);
+            }
+        } else {
+            a2a_send_404(fd);
+        }
+        buf_free(&buf);
+        free(path);
+        free(method);
         close(fd);
     }
     close(sock);
     return 0;
 }
+
+#else /* GORK_A2A */
+
+int a2a_serve(int port) { (void) port; return -1; }
+
+#endif /* GORK_A2A */
 
 #else /* GORK_NO_FORK */
 

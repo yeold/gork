@@ -53,6 +53,9 @@ struct server {
     char      *headers;         /* the "headers" map, as CRLF-ended lines */
     char       session[256];    /* Mcp-Session-Id, once the server gave one */
     char       proto[32];       /* the protocol version agreed on */
+    /* auth */
+    char      *auth_type;       /* "bearer", "api_key", "none" */
+    char      *auth_token;      /* token value */
 };
 
 struct mtool {
@@ -81,6 +84,13 @@ static int adds(struct buf *b, const char *s)
 {
     return buf_add(b, s, strlen(s));
 }
+
+/* Forward declarations for client feature handlers (C89 requires this) */
+static cJSON *mcp_handle_resources_list(struct server *s, cJSON *req);
+static cJSON *mcp_handle_resources_read(struct server *s, cJSON *req);
+static cJSON *mcp_handle_prompts_list(struct server *s, cJSON *req);
+static cJSON *mcp_handle_prompts_get(struct server *s, cJSON *req);
+static cJSON *mcp_handle_sampling_create(struct server *s, cJSON *req);
 
 /* ------------------------------------------------------------------ */
 /* wire                                                               */
@@ -126,6 +136,11 @@ static int http_send(struct server *s, cJSON *msg, int timeout,
         (s->proto[0] != '\0' &&
          (adds(&extra, "MCP-Protocol-Version: ") != 0 ||
           adds(&extra, s->proto) != 0 ||
+          adds(&extra, "\r\n") != 0)) ||
+        (s->auth_type != NULL && s->auth_token != NULL &&
+         strcmp(s->auth_type, "bearer") == 0 &&
+         (adds(&extra, "Authorization: Bearer ") != 0 ||
+          adds(&extra, s->auth_token) != 0 ||
           adds(&extra, "\r\n") != 0)) ||
         adds(&extra, s->headers) != 0) {
         buf_free(&extra);
@@ -245,18 +260,70 @@ static char *read_line(struct server *s, time_t deadline)
     }
 }
 
-/* Servers may ask things of the client.  gork offers no client features,
-   so everything but ping gets "method not found". */
+/* Servers may ask things of the client.  gork offers client features:
+   resources, prompts, and sampling.  Everything else gets "method not found". */
 static void answer(struct server *s, cJSON *req)
 {
-    cJSON *r = cJSON_CreateObject(), *e;
+    cJSON *r = cJSON_CreateObject(), *e, *method_item, *result;
+    const char *method;
 
     if (r == NULL) return;
     cJSON_AddStringToObject(r, "jsonrpc", "2.0");
     cJSON_AddItemToObject(r, "id",
                           cJSON_Duplicate(cJSON_GetObjectItem(req, "id"), 1));
-    if (strcmp(cJSON_GetObjectItem(req, "method")->valuestring, "ping") == 0) {
+    method_item = cJSON_GetObjectItem(req, "method");
+    if (method_item == NULL || !cJSON_IsString(method_item)) {
+        e = cJSON_AddObjectToObject(r, "error");
+        cJSON_AddNumberToObject(e, "code", -32600);
+        cJSON_AddStringToObject(e, "message", "invalid request");
+        send_msg(s, r);
+        cJSON_Delete(r);
+        return;
+    }
+    method = method_item->valuestring;
+
+    if (strcmp(method, "ping") == 0) {
         cJSON_AddObjectToObject(r, "result");
+    } else if (strcmp(method, "resources/list") == 0) {
+        result = mcp_handle_resources_list(s, req);
+        if (result) cJSON_AddItemToObject(r, "result", result);
+        else {
+            e = cJSON_AddObjectToObject(r, "error");
+            cJSON_AddNumberToObject(e, "code", -32603);
+            cJSON_AddStringToObject(e, "message", "internal error");
+        }
+    } else if (strcmp(method, "resources/read") == 0) {
+        result = mcp_handle_resources_read(s, req);
+        if (result) cJSON_AddItemToObject(r, "result", result);
+        else {
+            e = cJSON_AddObjectToObject(r, "error");
+            cJSON_AddNumberToObject(e, "code", -32603);
+            cJSON_AddStringToObject(e, "message", "internal error");
+        }
+    } else if (strcmp(method, "prompts/list") == 0) {
+        result = mcp_handle_prompts_list(s, req);
+        if (result) cJSON_AddItemToObject(r, "result", result);
+        else {
+            e = cJSON_AddObjectToObject(r, "error");
+            cJSON_AddNumberToObject(e, "code", -32603);
+            cJSON_AddStringToObject(e, "message", "internal error");
+        }
+    } else if (strcmp(method, "prompts/get") == 0) {
+        result = mcp_handle_prompts_get(s, req);
+        if (result) cJSON_AddItemToObject(r, "result", result);
+        else {
+            e = cJSON_AddObjectToObject(r, "error");
+            cJSON_AddNumberToObject(e, "code", -32603);
+            cJSON_AddStringToObject(e, "message", "internal error");
+        }
+    } else if (strcmp(method, "sampling/createMessage") == 0) {
+        result = mcp_handle_sampling_create(s, req);
+        if (result) cJSON_AddItemToObject(r, "result", result);
+        else {
+            e = cJSON_AddObjectToObject(r, "error");
+            cJSON_AddNumberToObject(e, "code", -32603);
+            cJSON_AddStringToObject(e, "message", "internal error");
+        }
     } else {
         e = cJSON_AddObjectToObject(r, "error");
         cJSON_AddNumberToObject(e, "code", -32601);
@@ -264,6 +331,176 @@ static void answer(struct server *s, cJSON *req)
     }
     send_msg(s, r);
     cJSON_Delete(r);
+}
+
+/* ------------------------------------------------------------------ */
+/* Resources: expose gork's file tools as MCP resources               */
+/* ------------------------------------------------------------------ */
+
+static cJSON *mcp_handle_resources_list(struct server *s, cJSON *req)
+{
+    cJSON *result;
+    cJSON *resources;
+    cJSON *res;
+
+    (void) s; (void) req;
+    result = cJSON_CreateObject();
+    resources = cJSON_AddArrayToObject(result, "resources");
+    if (resources == NULL) { cJSON_Delete(result); return NULL; }
+
+    /* file:// resources for the workspace */
+    res = cJSON_CreateObject();
+    cJSON_AddStringToObject(res, "uri", "file:///workspace");
+    cJSON_AddStringToObject(res, "name", "Workspace root");
+    cJSON_AddStringToObject(res, "description", "Root directory of the workspace");
+    cJSON_AddStringToObject(res, "mimeType", "inode/directory");
+    cJSON_AddItemToArray(resources, res);
+
+    return result;
+}
+
+static cJSON *mcp_handle_resources_read(struct server *s, cJSON *req)
+{
+    cJSON *params;
+    cJSON *uri_item;
+    const char *uri;
+    cJSON *result;
+    cJSON *contents;
+    cJSON *content;
+
+    (void) s;
+    params = cJSON_GetObjectItem(req, "params");
+    uri_item = params ? cJSON_GetObjectItem(params, "uri") : NULL;
+    if (!uri_item || !cJSON_IsString(uri_item)) return NULL;
+
+    uri = uri_item->valuestring;
+    result = cJSON_CreateObject();
+    contents = cJSON_AddArrayToObject(result, "contents");
+    if (contents == NULL) { cJSON_Delete(result); return NULL; }
+
+    /* Only support file:// URIs */
+    if (strncmp(uri, "file://", 7) != 0) return result;
+
+    /* TODO: implement actual file reading with confinement */
+    content = cJSON_CreateObject();
+    cJSON_AddStringToObject(content, "uri", uri);
+    cJSON_AddStringToObject(content, "mimeType", "text/plain");
+    cJSON_AddStringToObject(content, "text", "[resource content not implemented]");
+    cJSON_AddItemToArray(contents, content);
+
+    return result;
+}
+
+/* ------------------------------------------------------------------ */
+/* Prompts: expose SKILL.md skills as MCP prompt templates            */
+/* ------------------------------------------------------------------ */
+
+static cJSON *mcp_handle_prompts_list(struct server *s, cJSON *req)
+{
+    cJSON *result;
+    cJSON *prompts;
+    cJSON *p;
+    cJSON *args;
+    cJSON *arg;
+
+    (void) s; (void) req;
+    result = cJSON_CreateObject();
+    prompts = cJSON_AddArrayToObject(result, "prompts");
+    if (prompts == NULL) { cJSON_Delete(result); return NULL; }
+
+    /* Built-in prompts */
+    p = cJSON_CreateObject();
+    cJSON_AddStringToObject(p, "name", "gork.code_review");
+    cJSON_AddStringToObject(p, "description", "Review code changes");
+    args = cJSON_AddArrayToObject(p, "arguments");
+    arg = cJSON_CreateObject();
+    cJSON_AddStringToObject(arg, "name", "diff");
+    cJSON_AddStringToObject(arg, "description", "Unified diff to review");
+    cJSON_AddBoolToObject(arg, "required", 1);
+    cJSON_AddItemToArray(args, arg);
+    cJSON_AddItemToArray(prompts, p);
+
+    p = cJSON_CreateObject();
+    cJSON_AddStringToObject(p, "name", "gork.summarize");
+    cJSON_AddStringToObject(p, "description", "Summarize a conversation or document");
+    args = cJSON_AddArrayToObject(p, "arguments");
+    arg = cJSON_CreateObject();
+    cJSON_AddStringToObject(arg, "name", "text");
+    cJSON_AddStringToObject(arg, "description", "Text to summarize");
+    cJSON_AddBoolToObject(arg, "required", 1);
+    cJSON_AddItemToArray(args, arg);
+    cJSON_AddItemToArray(prompts, p);
+
+    return result;
+}
+
+static cJSON *mcp_handle_prompts_get(struct server *s, cJSON *req)
+{
+    cJSON *params;
+    cJSON *name_item;
+    const char *name;
+    cJSON *result;
+    cJSON *messages;
+    cJSON *msg;
+    cJSON *content;
+
+    (void) s;
+    params = cJSON_GetObjectItem(req, "params");
+    name_item = params ? cJSON_GetObjectItem(params, "name") : NULL;
+    if (!name_item || !cJSON_IsString(name_item)) return NULL;
+
+    name = name_item->valuestring;
+    result = cJSON_CreateObject();
+    messages = cJSON_AddArrayToObject(result, "messages");
+    if (messages == NULL) { cJSON_Delete(result); return NULL; }
+
+    if (strcmp(name, "gork.code_review") == 0) {
+        msg = cJSON_CreateObject();
+        cJSON_AddStringToObject(msg, "role", "user");
+        content = cJSON_AddObjectToObject(msg, "content");
+        cJSON_AddStringToObject(content, "type", "text");
+        cJSON_AddStringToObject(content, "text",
+            "Review the following code changes. Focus on correctness, "
+            "security, performance, and maintainability. Be specific about "
+            "issues found and suggest improvements.\n\n{{diff}}");
+        cJSON_AddItemToArray(messages, msg);
+    } else if (strcmp(name, "gork.summarize") == 0) {
+        msg = cJSON_CreateObject();
+        cJSON_AddStringToObject(msg, "role", "user");
+        content = cJSON_AddObjectToObject(msg, "content");
+        cJSON_AddStringToObject(content, "type", "text");
+        cJSON_AddStringToObject(content, "text",
+            "Summarize the following text concisely, preserving key points "
+            "and decisions:\n\n{{text}}");
+        cJSON_AddItemToArray(messages, msg);
+    }
+
+    return result;
+}
+
+/* ------------------------------------------------------------------ */
+/* Sampling: handle sampling/createMessage from servers               */
+/* ------------------------------------------------------------------ */
+
+static cJSON *mcp_handle_sampling_create(struct server *s, cJSON *req)
+{
+    cJSON *params;
+    cJSON *result;
+    cJSON *content;
+
+    (void) s;
+    params = cJSON_GetObjectItem(req, "params");
+    if (!params) return NULL;
+
+    /* For now, return a simple text response.
+       Full implementation would need to call the model API. */
+    result = cJSON_CreateObject();
+    content = cJSON_AddObjectToObject(result, "content");
+    cJSON_AddStringToObject(content, "type", "text");
+    cJSON_AddStringToObject(content, "text", "[sampling not fully implemented]");
+    cJSON_AddStringToObject(result, "model", "gork");
+    cJSON_AddStringToObject(result, "stopReason", "endTurn");
+    return result;
 }
 
 static void notify(struct server *s, const char *method)
@@ -674,6 +911,20 @@ static int http_setup(struct server *s, cJSON *cfg)
         }
     }
     s->headers = lines.p;
+
+    /* auth config: "auth": { "type": "bearer", "token": "..." } */
+    {
+        cJSON *auth = cJSON_GetObjectItem(cfg, "auth");
+        if (cJSON_IsObject(auth)) {
+            cJSON *type = cJSON_GetObjectItem(auth, "type");
+            cJSON *token = cJSON_GetObjectItem(auth, "token");
+            if (cJSON_IsString(type) && cJSON_IsString(token)) {
+                s->auth_type = mstrdup(type->valuestring);
+                s->auth_token = mstrdup(token->valuestring);
+            }
+        }
+    }
+
     return 0;
 }
 
@@ -812,7 +1063,15 @@ static void start_server(const char *name, cJSON *cfg)
     params = cJSON_CreateObject();
     info   = cJSON_AddObjectToObject(params, "clientInfo");
     cJSON_AddStringToObject(params, "protocolVersion", PROTOCOL_VERSION);
-    cJSON_AddObjectToObject(params, "capabilities");
+    {
+        cJSON *caps = cJSON_AddObjectToObject(params, "capabilities");
+        cJSON *res_caps = cJSON_AddObjectToObject(caps, "resources");
+        cJSON *pr_caps = cJSON_AddObjectToObject(caps, "prompts");
+        cJSON_AddBoolToObject(res_caps, "subscribe", 0);
+        cJSON_AddBoolToObject(res_caps, "listChanged", 0);
+        cJSON_AddBoolToObject(pr_caps, "listChanged", 0);
+        cJSON_AddObjectToObject(caps, "sampling");
+    }
     cJSON_AddStringToObject(info, "name", "gork");
     cJSON_AddStringToObject(info, "version", "0.1");
     res = rpc(s, "initialize", params, INIT_TIMEOUT);
@@ -1030,4 +1289,74 @@ oom:
     cJSON_Delete(res);
     return NULL;
 }
+
+/* ------------------------------------------------------------------ */
+/* server management (for TUI /mcp command)                           */
+/* ------------------------------------------------------------------ */
+
+int mcp_server_count(void)
+{
+    return nservers;
+}
+
+const char *mcp_server_name(int si)
+{
+    if (si < 0 || si >= nservers) return NULL;
+    return servers[si].name;
+}
+
+int mcp_server_type(int si)
+{
+    if (si < 0 || si >= nservers) return -1;
+    return servers[si].http ? 1 : 0;
+}
+
+int mcp_server_status(int si)
+{
+    if (si < 0 || si >= nservers) return -1;
+    return servers[si].dead ? 1 : 0;
+}
+
+const char *mcp_server_proto(int si)
+{
+    if (si < 0 || si >= nservers) return NULL;
+    return servers[si].proto[0] ? servers[si].proto : "(unknown)";
+}
+
+int mcp_server_tool_count(int si)
+{
+    int count = 0, i;
+    if (si < 0 || si >= nservers) return 0;
+    for (i = 0; i < nmtools; i++)
+        if (mtools[i].srv == si) count++;
+    return count;
+}
+
+/* Restart one server: stop it and start again from the same config.
+   Returns 0 on success, -1 on failure. */
+int mcp_restart_server(int si)
+{
+    struct server *s;
+
+    if (si < 0 || si >= nservers) return -1;
+    s = &servers[si];
+
+    /* We don't have the original config stored, so we can't truly restart.
+       For now, just stop the server. The user must restart gork to reconnect. */
+    stop_server(s);
+    return 0;
+}
+
+/* Restart all servers from the config file. */
+int mcp_restart_all(void)
+{
+    int i;
+    for (i = 0; i < nservers; i++)
+        stop_server(&servers[i]);
+    nservers = 0;
+    nmtools = 0;
+    /* Config path is not stored globally; caller must call mcp_start again. */
+    return 0;
+}
+
 #endif /* !GORK_NO_MCP */

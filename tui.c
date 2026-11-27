@@ -43,7 +43,7 @@
 #include "relay.h"              /* struct buf */
 #include "tui.h"
 
-#define HINT_IDLE  "Enter send | Up/Down history | PgUp/PgDn scroll | /new /compact /effort /quit"
+#define HINT_IDLE  "Enter send | Up/Down history | PgUp/PgDn scroll | /new /compact /effort /mcp /quit"
 #define HINT_BUSY  "waiting for the model ... (Esc to abort)"
 #define PREVIEW_LINES 20        /* approval detail shown before eliding */
 

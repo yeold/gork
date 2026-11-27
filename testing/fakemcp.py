@@ -27,6 +27,20 @@ TOOLS = [
     {"name": "fail", "description": "Always fails.", "inputSchema": {"type": "object"}},
 ]
 
+RESOURCES = [
+    {"uri": "file:///workspace", "name": "Workspace root",
+     "description": "Root directory of the workspace", "mimeType": "inode/directory"},
+    {"uri": "file:///workspace/test.txt", "name": "Test file",
+     "description": "A test file", "mimeType": "text/plain"},
+]
+
+PROMPTS = [
+    {"name": "gork.code_review", "description": "Review code changes",
+     "arguments": [{"name": "diff", "description": "Unified diff to review", "required": True}]},
+    {"name": "gork.summarize", "description": "Summarize a conversation or document",
+     "arguments": [{"name": "text", "description": "Text to summarize", "required": True}]},
+]
+
 def handle(msg):
     """Act on one message; what to send back goes to `out`."""
     global slow
@@ -44,7 +58,7 @@ def handle(msg):
         send({"jsonrpc": "2.0", "id": "p1", "method": "ping"})
         send({"jsonrpc": "2.0", "id": mid, "result": {
             "protocolVersion": msg["params"]["protocolVersion"],
-            "capabilities": {"tools": {}},
+            "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
             "serverInfo": {"name": "fakemcp", "version": "1"}}})
     elif method == "tools/list":
         page = 1 if msg.get("params", {}).get("cursor") == "p2" else 0
@@ -52,6 +66,37 @@ def handle(msg):
         if page == 0:
             result["nextCursor"] = "p2"
         send({"jsonrpc": "2.0", "id": mid, "result": result})
+    elif method == "resources/list":
+        send({"jsonrpc": "2.0", "id": mid, "result": {"resources": RESOURCES}})
+    elif method == "resources/read":
+        uri = msg.get("params", {}).get("uri", "")
+        contents = []
+        for r in RESOURCES:
+            if r["uri"] == uri:
+                contents.append({"uri": r["uri"], "mimeType": r["mimeType"],
+                                "text": "Fake content for " + r["name"]})
+                break
+        send({"jsonrpc": "2.0", "id": mid, "result": {"contents": contents}})
+    elif method == "prompts/list":
+        send({"jsonrpc": "2.0", "id": mid, "result": {"prompts": PROMPTS}})
+    elif method == "prompts/get":
+        name = msg.get("params", {}).get("name", "")
+        messages = []
+        if name == "gork.code_review":
+            messages.append({"role": "user", "content": {"type": "text",
+                "text": "Review the following code changes. Focus on correctness, "
+                "security, performance, and maintainability. Be specific about "
+                "issues found and suggest improvements.\n\n{{diff}}"}})
+        elif name == "gork.summarize":
+            messages.append({"role": "user", "content": {"type": "text",
+                "text": "Summarize the following text concisely, preserving key points "
+                "and decisions:\n\n{{text}}"}})
+        send({"jsonrpc": "2.0", "id": mid, "result": {"messages": messages}})
+    elif method == "sampling/createMessage":
+        # Echo back a simple response
+        send({"jsonrpc": "2.0", "id": mid, "result": {
+            "content": {"type": "text", "text": "Sampling response from fakemcp"},
+            "model": "fakemcp", "stopReason": "endTurn"}})
     elif method == "tools/call":
         p = msg["params"]
         if p["name"] == "echo" and p["arguments"]["text"] == "slow":

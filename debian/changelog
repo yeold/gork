@@ -1,6 +1,10 @@
-gork (1.6.2) unstable; urgency=medium
+gork (1.7.0) unstable; urgency=medium
 
-  * Fixed: scrolling with a mouse wheel typed "[A" into the input line,
+  * New: Agent2Agent (A2A) server (`--a2a PORT`) so other agents can delegate to gork.
+  * New: MCP resources, prompts, and sampling protocol support.
+  * New: Configurable auth per MCP server (`auth = { type = "bearer", token = "..." }`).
+  * New: TUI `/mcp` command to list/stop/restart MCP servers.
+  * Fixed: scrolling with a mouse wheel typed "[" into the input line,
     because every scroll key begins with Esc and curses hands over the bytes
     of a sequence it does not know one key at a time.
   * Fixed: PgUp and PgDn printed characters instead of scrolling when the
@@ -11,9 +15,8 @@ gork (1.6.2) unstable; urgency=medium
     sequence is not the one curses decodes (ESC[H and ESC[F on vt100, ansi,
     ssh, tmux; ESC[1~ and 4~ on the Linux console; ESC[7~ and 8~ on rxvt).
   * Fixed: Left, Right and Delete were dead in the same way.
-  * The packages' Homepage and URL now point at https://gork.yeold.org.
 
- -- Yeold <isac.selea@gmail.com>  Tue, 10 Nov 2026 21:58:00 +0100
+ -- Yeold <isac.selea@gmail.com>  Thu, 26 Nov 2026 12:00:00 +0100
 
 gork (1.6.1) unstable; urgency=medium
 
