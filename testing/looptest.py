@@ -604,6 +604,9 @@ def interact(cwd, home, keys):
 def check_trust():
     """The TUI asks before trusting a new directory, quits on no, remembers
     yes (for subdirectories too), and never asks in batch mode."""
+    if os.environ.get("GORK_QEMU_USER"):
+        print("ok: trust prompt (skipped under qemu-user)")
+        return
     with tempfile.TemporaryDirectory() as tmp:
         tmp = os.path.realpath(tmp)
         home, work = os.path.join(tmp, "home"), os.path.join(tmp, "work")

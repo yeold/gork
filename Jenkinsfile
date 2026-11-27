@@ -109,10 +109,10 @@ docker run --rm -e TAG_NAME -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out debian:st
     sh linuxbuild.sh /out && chown -R '"\$(id -u):\$(id -g)"' /out'
 # and run each: the whole suite, under qemu-user, with
 # a gork-relay in front of every fake API
-docker run --rm -v \"\$PWD\":/src:ro -v \"\$PWD/out\":/out:ro debian:stable sh -ec '
+docker run --rm -v \\"$PWD\\":/src:ro -v \\"$PWD/out\\":/out:ro debian:stable sh -ec '
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends python3 qemu-user-static ca-certificates curl gcc libc6-dev make libssl-dev >/dev/null
-    cd /src && GORK_RELAY=\$(sh testing/getrelay.sh) sh testing/linuxtest.sh /out'
+    cd /src && GORK_RELAY=$(sh testing/getrelay.sh) GORK_QEMU_USER=1 sh testing/linuxtest.sh /out'
                         """
                     }
                 }
