@@ -129,12 +129,36 @@ class A2AClient:
         return self.get("/.well-known/agent-card.json")
 
     def send(self, message, task_id=None, context_id=None):
-        msg = {"message": message}
+        # taskId and contextId belong inside the message object (A2A 1.0,
+        # Message.taskId); put at the top level they were ignored, and every
+        # send started a fresh task.
+        msg = dict(message)
         if task_id:
             msg["taskId"] = task_id
         if context_id:
             msg["contextId"] = context_id
-        return self.rpc("message/send", msg)
+        return self.rpc("message/send", {"message": msg})
+
+    def stream(self, message, timeout=20):
+        """message/stream: returns (content-type, raw body, parsed events)."""
+        import urllib.request
+        body = {"jsonrpc": "2.0", "id": 99, "method": "message/stream",
+                "params": {"message": message}}
+        req = urllib.request.Request(self.base + "/", method="POST",
+                                     data=json.dumps(body).encode())
+        req.add_header("Content-Type", "application/json")
+        req.add_header("A2A-Version", "1.0")
+        if self.bearer:
+            req.add_header("Authorization", "Bearer " + self.bearer)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            ctype = resp.headers.get("Content-Type", "")
+            raw = resp.read().decode(errors="replace")
+        events = []
+        for line in raw.splitlines():
+            if line.startswith("data: "):
+                payload = line[6:]
+                events.append(payload if payload == "[DONE]" else json.loads(payload))
+        return ctype, raw, events
 
     def get_task(self, task_id):
         return self.rpc("tasks/get", {"id": task_id})
@@ -151,8 +175,8 @@ def check_agent_card(base, bearer, port):
     card = c.card()
     assert card["name"] == "gork", card
     assert "version" in card, card
-    assert card["capabilities"]["streaming"] is False, card
-    assert card["capabilities"]["pushNotifications"] is False, card
+    assert card["capabilities"]["streaming"] is True, card
+    assert card["capabilities"]["pushNotifications"] is True, card
     assert card["securitySchemes"]["bearer"]["type"] == "http", card
     assert card["supportedInterfaces"] == ["jsonrpc"], card
     ok("agent card has name, version, skills, capabilities, security, interfaces")
@@ -238,6 +262,119 @@ def check_trust_mode(base, bearer, api, tmp):
     ok("trust mode: tool call auto-approved, file written")
 
 
+# ------------------------------------------------------------------ webhook
+
+class Webhook:
+    """A local HTTP endpoint that keeps every request a push delivers to it."""
+
+    def __init__(self):
+        outer = self
+        self.seen = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.0"
+
+            def do_POST(self):
+                n = int(self.headers.get("content-length", "0"))
+                outer.seen.append({"path": self.path,
+                                   "auth": self.headers.get("authorization"),
+                                   "body": self.rfile.read(n)})
+                self.send_response(204)
+                self.send_header("content-length", "0")
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+
+        self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.srv.daemon_threads = True
+        self.port = self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def url(self, path="/hook"):
+        return "http://127.0.0.1:%d%s" % (self.port, path)
+
+    def wait_for(self, count, seconds=10.0):
+        """Wait until `count` notifications have arrived, or give up."""
+        deadline = time.time() + seconds
+        while time.time() < deadline:
+            if len(self.seen) >= count:
+                return list(self.seen)
+            time.sleep(0.05)
+        fail("%d push notifications arrived, wanted %d"
+             % (len(self.seen), count))
+
+    def close(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+
+
+def check_message_stream(base, bearer, api):
+    """message/stream answers as an event stream and carries the artifact."""
+    c = A2AClient(base, bearer)
+    # Long enough that a chunk built in a small buffer would be cut in half.
+    text = "streamed answer: " + "x" * 120
+    api.add(answer(text))
+
+    ctype, raw, events = c.stream(
+        {"role": "user", "parts": [{"type": "text", "text": "hi"}]})
+
+    assert ctype.startswith("text/event-stream"), ctype
+    assert events, "no SSE events: %r" % raw[:300]
+    assert events[-1] == "[DONE]", events[-1]
+    chunks = events[:-1]
+
+    statuses = [c_["result"]["status"] for c_ in chunks if "result" in c_]
+    assert "working" in statuses, statuses
+    assert "completed" in statuses, statuses
+
+    final = [c_ for c_ in chunks if "result" in c_][-1]["result"]
+    assert final["artifacts"], final
+    got = final["artifacts"][0]["parts"][0]["text"]
+    assert got == text, (len(got), len(text), got)
+    ok("message/stream: SSE events, working -> completed, artifact intact")
+
+
+def check_push_notification(base, bearer, api):
+    """A webhook registered with pushNotificationConfig gets every status."""
+    hook = Webhook()
+    try:
+        c = A2AClient(base, bearer)
+        api.add(answer("hello from A2A"))
+        task = c.send({"role": "user",
+                       "parts": [{"type": "text", "text": "first"}]})["result"]
+        tid = task["id"]
+
+        r = c.rpc("tasks/pushNotificationConfig/set",
+                  {"id": tid, "pushNotificationConfig":
+                   {"url": hook.url(), "secret": "s3cret"}})
+        assert r["result"]["id"] == tid, r
+
+        r = c.rpc("tasks/pushNotificationConfig/get", {"id": tid})
+        cfg = r["result"]["pushNotificationConfig"]
+        assert cfg["url"] == hook.url(), cfg
+        assert cfg["secret"] == "s3cret", cfg
+        ok("pushNotificationConfig: set and get round trip")
+
+        # A second message on the same task must notify the webhook, and the
+        # URL must survive being used: it used to be chopped up by the first
+        # delivery, so the second one went to the wrong host and port.
+        api.add(answer("second answer"))
+        c.send({"role": "user", "parts": [{"type": "text", "text": "again"}]},
+               task_id=tid)
+
+        seen = hook.wait_for(2)
+        bodies = [json.loads(s["body"]) for s in seen]
+        assert all(b["taskId"] == tid for b in bodies), bodies
+        assert bodies[-1]["status"] == "completed", bodies
+        assert bodies[-1]["artifacts"][0]["parts"][0]["text"] == "second answer", bodies
+        assert seen[-1]["auth"] == "Bearer s3cret", seen[-1]["auth"]
+        assert seen[-1]["path"] == "/hook", seen[-1]["path"]
+        ok("push: webhook got both statuses, with the secret and the path")
+    finally:
+        hook.close()
+
+
 def main():
     out = subprocess.run([BINARY, "--version"], capture_output=True, text=True)
     if out.returncode != 0:
@@ -274,6 +411,8 @@ def main():
         check_agent_card(base, bearer, a2a_port)
         tid = check_message_send(base, bearer, api, tmp)
         check_tasks_get(base, bearer, tid)
+        check_message_stream(base, bearer, api)
+        check_push_notification(base, bearer, api)
         check_tasks_cancel(base, bearer, api)
         check_auth_required(base, a2a_port)
 
