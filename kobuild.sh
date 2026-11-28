@@ -89,7 +89,8 @@ CFLAGS="-Os -fno-ident -fomit-frame-pointer -fno-stack-check
         -fno-stack-protector -mno-stack-arg-probe -fno-exceptions
         -fno-asynchronous-unwind-tables -mno-ms-bitfields -march=pentium-mmx
         -D_KOLIBRI_ -DKOLIBRI -D_KOS -DSTATIC_LIBC -U_WIN32 -U__MINGW32__
-        -I$T/inc -DGORK_KOLIBRI -DGORK_VERSION=\"$(sh version.sh)\""
+        -I$T/inc -DGORK_KOLIBRI -DGORK_TUI -DGORK_NO_MCP \
+        -DGORK_VERSION=\"$(sh version.sh)\""
 
 B=$(mktemp -d "$WORK/build.XXXXXX")
 trap 'rm -rf "$B"' EXIT
