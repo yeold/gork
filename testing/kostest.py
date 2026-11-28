@@ -180,7 +180,7 @@ def reply(handler, obj):
     handler.wfile.write(body)
 
 
-def run_guest(ramdisk, disk, done, seconds=90, keys=None, key_at=40):
+def run_guest(ramdisk, disk, done, seconds=150, keys=None, key_at=40):
     """Boot the LiveCD with `disk` as /hd0/1 until `done()` says so.
 
     The desktop never exits, so the guest is stopped rather than waited
@@ -377,8 +377,10 @@ def check_tui(kex, iso, work):
     try:
         # 130 s: the guest boots for 20-odd seconds and the keys are
         # retyped until they land, so a loaded machine still gets there.
-        run_guest(ramdisk, disk, lambda: len(turns) >= 1, seconds=130,
-                  keys="hi\n")
+        # The keys go in well after the window is up: at 40 s a loaded agent
+        # had not drawn it yet, and the line went into nothing.
+        run_guest(ramdisk, disk, lambda: len(turns) >= 1, seconds=180,
+                  keys="hi\n", key_at=70)
     finally:
         srv.shutdown()
         srv.server_close()

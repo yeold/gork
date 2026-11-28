@@ -66,7 +66,10 @@ def serve(handler_cls, port):
     relay = subprocess.Popen([RELAY, "-p", "-v"] + listen +
                              ["127.0.0.1:%d" % (port + 1000)],
                              stdout=subprocess.DEVNULL, stderr=log)
-    end = time.time() + 10
+    # 30 s, not 10: gork-relay is a native binary started under Wine on an
+    # agent running a dozen other guests, and it has been seen to take longer
+    # than ten to announce itself.
+    end = time.time() + 30
     while True:
         log.seek(0)
         started = log.read()

@@ -758,12 +758,18 @@ def check_tui(g):
     g.wait(r"^C:\\W>$", 5)
     g.type(GORK + "\n")
     g.wait("no, quit")
-    g.type("y\n")
-    try:
-        g.wait("Enter send", 15)
-    except AssertionError:              # a busy host can lose a key
+    # The answer is repeated only while the question is still on the screen:
+    # a host under load drops a keystroke now and then, and one "y" that does
+    # arrive is all it takes.  Retrying once was not enough; retrying blindly
+    # would type a stray y into the TUI's input line.
+    for attempt in range(6):
         g.type("y\n")
-        g.wait("Enter send")
+        try:
+            g.wait("Enter send", 8)
+            break
+        except AssertionError:
+            if attempt == 5 or "no, quit" not in g.screen():
+                raise
     for attempt in range(3):
         g.type("ix")                    # Home, h; End, Backspace: hi
         g.key("home")
@@ -811,12 +817,17 @@ def check_tui(g):
     end = time.time() + 20
     while len(requests) < 3 and time.time() < end:
         time.sleep(0.2)
-    g.key("esc")
-    try:
-        g.wait("aborted", 10)
-    except AssertionError:
+    # Esc is repeated while the run is still going: the abort only means
+    # something while the model is being waited on, and a key that arrives
+    # late is a key the console never delivered.
+    for attempt in range(6):
         g.key("esc")
-        g.wait("aborted")
+        try:
+            g.wait("aborted", 8)
+            break
+        except AssertionError:
+            if attempt == 5 or "Esc to abort" not in g.screen():
+                raise
     assert requests[-1]["messages"][-1]["content"] == "hi", requests[-1]
     g.wait("Enter send")
     # that hint was on screen before the abort: let the redraw finish, and
