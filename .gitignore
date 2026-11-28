@@ -22,3 +22,7 @@ gork-*.tar.gz
 gork.exe
 gorknt3.exe
 out/
+__pycache__/
+*.pyc
+bridge_store/
+config.json

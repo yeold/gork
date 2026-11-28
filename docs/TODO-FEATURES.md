@@ -9,6 +9,20 @@ autodetection and ASCII fallback, `--without-tui`, `--without-mcp`, session
 save/resume via `/save` and `/load`, and showing the target path and file name on
 file operations) have been implemented.
 
+## Matrix Bridge: gork as a Matrix bot
+
+**Status 2026-11-27: implemented.** `matrix-bridge/matrix_bridge.py` bridges Matrix rooms to gork's A2A HTTP endpoint (`--a2a PORT`). Each Matrix user maps to an A2A task with bearer token auth (global or per-user). The bot handles:
+
+- Matrix → A2A: `message/send` → `tasks/get` polling → Matrix reply
+- Per-user bearer tokens stored in `bridge_store/user_tokens.json`
+- Room history sync on join (processes recent timeline)
+- Invite handling for private chats (auto-joins if inviter in allowlist)
+- Persistent sync token and user tokens across restarts
+
+Use `gork --a2a 8445` as backend daemon; bot is a separate Python process (`matrix-bridge/`). ACP is less suitable (stdio, single session).
+
+Config: `matrix-bridge/config.json` (see `config.json.example`). Run: `python3 matrix_bridge.py config.json`.
+
 ## Agent Client Protocol (ACP): gork as an agent an editor can drive
 
 **Status 2026-11-18: done.** `acp.c`, `acp.h` and the seams in `main.c` carry
@@ -66,11 +80,23 @@ request → cancel; `docs/MAINTAINING.md` and the README get their rows with it.
 ## Agent2Agent (A2A): gork as a remote agent other agents delegate to
 
 **Status 2026-11-26: done for 1.7.** `a2a.c`, `a2a.h` implement `message/send`,
-`tasks/get`, `tasks/cancel` with an HTTP listener and JSON-RPC dispatch.
-`--a2a PORT` flag in `main()`/`Makefile.am`, Agent Card version injection,
-bearer token auth from config (`a2a_token`), `testing/fakea2a.py` for CI,
-confinement rule (`cwd`/`allow` required), `--a2a-trust` mode for auto-approval.
-Push notifications/SSE and `message/stream` are future work.
+`message/stream`, `tasks/get`, `tasks/cancel`,
+`tasks/pushNotificationConfig/set` and `.../get` with an HTTP listener and
+JSON-RPC dispatch. `--a2a PORT` flag in `main()`/`Makefile.am`, Agent Card
+version injection, bearer token auth from config (`a2a_token`),
+`testing/fakea2a.py` for CI (nine checks, including the event stream and the
+webhook), confinement rule (`cwd`/`allow` required), `--a2a-trust` mode for
+auto-approval.
+
+`message/stream` answers as Server-Sent Events: `working`, then `completed`
+with the artifact, then `[DONE]`. The run itself is synchronous — the relay
+has no hook to hand back tokens — so what streams is the status either side
+of it, not the answer as it is written; a stream also holds the listener for
+the length of the run, since the HTTP server handles one connection at a
+time. Push notifications POST the task's status to the URL registered with
+`pushNotificationConfig/set`; `http://` only (TLS would mean a dependency
+gork does not carry), and the optional `secret` goes as
+`Authorization: Bearer ...`.
 
 A2A is the Linux Foundation protocol for one agent calling another over HTTP.
 gork is the **server**: publish an Agent Card, accept `message/send`, run

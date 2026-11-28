@@ -1,0 +1,19 @@
+{
+    "homeserver": "https://matrix.example.com",
+    "user_id": "@gork-bot:example.com",
+    "access_token": "syt_your_access_token_here",
+    "a2a_base": "http://127.0.0.1:8445",
+    "a2a_bearer": "test-token",
+    "allowed_users": [
+        "@user1:example.com",
+        "@user2:example.com"
+    ],
+    "sync_timeout_ms": 30000,
+    "device_id": "GORKBRIDGE",
+    "store_path": "bridge_store",
+    "push_webhook": {
+        "url": "http://localhost:8446/push",
+        "secret": "optional-webhook-secret",
+        "port": 8446
+    }
+}
