@@ -1,9 +1,27 @@
 gork (1.7.0) unstable; urgency=medium
 
   * New: Agent2Agent (A2A) server (`--a2a PORT`) so other agents can delegate to gork.
+  * New: A2A `message/stream`, which answers as Server-Sent Events, and
+    `tasks/pushNotificationConfig`, which POSTs a task's status to a webhook
+    the client registers.
+  * New: a Matrix bridge (`matrix-bridge/`), a separate Python process that
+    hands each room message to gork's A2A endpoint and posts the answer back.
   * New: MCP resources, prompts, and sampling protocol support.
   * New: Configurable auth per MCP server (`auth = { type = "bearer", token = "..." }`).
   * New: TUI `/mcp` command to list/stop/restart MCP servers.
+  * Fixed: the TUI asked whether to trust the directory only after it had
+    started, so the question and the screen fought over the same terminal;
+    it is asked first now, and the TUI starts once.
+  * Fixed: the hint line under the input was cut off mid-command on a narrow
+    console; it drops whole leading items now and keeps the commands, and
+    fits 80 columns whole.
+  * Fixed: the Windows and KolibriOS builds shipped without a TUI, and so
+    refused to start without a task on the command line.
+  * Fixed: an empty argument meant "batch mode with an empty task", which is
+    what launchers that must fill a parameter field pass; it means no task.
+  * Fixed: A2A `message/stream` cut every event off at 64 bytes, leaked a
+    socket per stream, and `pushNotificationConfig` destroyed the webhook URL
+    it had just stored.
   * Fixed: scrolling with a mouse wheel typed "[" into the input line,
     because every scroll key begins with Esc and curses hands over the bytes
     of a sequence it does not know one key at a time.
