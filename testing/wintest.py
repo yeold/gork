@@ -428,7 +428,11 @@ def check_tui_save_load():
         def log_message(self, *a):
             pass
 
-    steps = [(b"Trust this directory", b"y\r"), (b"/quit", b"hello\r"),
+    # The pane's hint ends "... /new /compact /effort /mcp /quit", which a
+    # narrow console clips -- Wine's shows "..." up to "/q".  Wait for the
+    # start of the hint instead: it says the pane is drawn either way, and
+    # it fits everywhere.
+    steps = [(b"Trust this directory", b"y\r"), (b"Enter send", b"hello\r"),
              (b"done", b"/effort max\r"), (b"gork: effort max", b"/save\r"),
              (b"saved 2 messages", b"/new\r"), (b"conversation cleared", b"/load\r"),
              (b"loaded 2 messages", b"more\r"), (b"resumed", b"/quit\r")]
