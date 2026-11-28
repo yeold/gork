@@ -51,7 +51,10 @@
 #include "kosscreen.h"          /* kos_screen_end() in tui_end() */
 #endif
 
-#define HINT_IDLE  "Enter send | Up/Down history | PgUp/PgDn scroll | /new /compact /effort /mcp /quit"
+#define HINT_IDLE  "Enter send | Up/Down history | PgUp/PgDn | /new /compact /effort /mcp /quit"
+/* 75 characters: it fits an 80-column console (DOS, Windows 9x) whole,
+   with the input line under it.  Panes narrower than that lose their
+   leading items, not their commands -- see hint_fit() below. */
 #define HINT_BUSY  "waiting for the model ... (Esc to abort)"
 #define PREVIEW_LINES 20        /* approval detail shown before eliding */
 
@@ -162,6 +165,25 @@ static void put(int y, int x, const char *s, int n)
 {
     move(y, x);
     waddnstr(stdscr, (char *) s, n);
+}
+
+/* The hint is one row of "|"-separated items, and a row is clipped at its
+   end when the pane is narrow: on an 80-column console "/quit" and the
+   rest of the commands fell off HINT_IDLE, which is 82 characters before
+   the status text in front of it is counted.  Drop whole items from the
+   left instead, so the tail -- the commands to type, and their answers --
+   is what stays.  A line with no "|" in it (an approval question) is
+   returned whole and clipped as it always was: its answers are at the
+   end, and cutting its head would leave a question with no keys. */
+static const char *hint_fit(const char *s, int w)
+{
+    const char *p;
+
+    if ((int) strlen(s) <= w) return s;
+    for (p = s + 1; *p; p++)
+        if (p[-1] == '|' && p[0] == ' ' && (int) strlen(p + 1) <= w)
+            return p + 1;
+    return s;
 }
 
 /* Is `c` a byte inside a UTF-8 character, not its first? */
@@ -316,9 +338,15 @@ static void draw(void)
     }
 
     attrset(dim_attr);
-    put(LINES - 1 - in_rows, 0, hint_text,
-        (int) next_row(hint_text, strlen(hint_text), 0, w));
-    if (scroll_rows > 0) mvaddstr(LINES - 1 - in_rows, w - 10, "[scrolled]");
+    {
+        /* the "[scrolled]" marker sits in the last ten columns */
+        int            hw = w - (scroll_rows > 0 ? 10 : 0);
+        const char    *hint = hint_fit(hint_text, hw);
+
+        put(LINES - 1 - in_rows, 0, hint, (int) next_row(hint, strlen(hint), 0, hw));
+        if (scroll_rows > 0)
+            mvaddstr(LINES - 1 - in_rows, w - 10, "[scrolled]");
+    }
 
     /* Input: of a line wider than the screen, the part with the cursor
        (or its start, in the lines the cursor is not in).  One column is
