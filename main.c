@@ -3658,6 +3658,13 @@ int main(int argc, char **argv)
     int         lvl;
 #endif
 
+    /* An empty task is no task: "gork ''" is gork.  A launcher that cannot
+       say "no argument" (KolibriOS's autorun.dat fills the parameter field
+       even when there is nothing to pass, and hands over an empty string)
+       then gets the TUI instead of a batch run that posts an empty message
+       and exits. */
+    if (argc == 2 && argv[1][0] == '\0') argc = 1;
+
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         printf("gork %s\n", VERSION);
         return 0;

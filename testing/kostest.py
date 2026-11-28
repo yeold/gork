@@ -388,11 +388,9 @@ def check_tui(kex, iso, work):
         # the log can say what the guest had on screen when the keys went
         # unanswered: nothing at all means the TUI never opened, a drawn
         # prompt means the keys never reached its window.
-        try:
-            pane = mtype(disk, "::/GORKCAP.TMP")
-        except Exception as e:      # no such file yet, or a broken image
-            pane = "<no capture file: %s>" % e
-        print("no turn; the pane held: %r" % pane[-600:])
+        # mtype() answers None when the file is not there
+        pane = mtype(disk, "::/GORKCAP.TMP")
+        print("no turn; the pane held: %r" % (pane or "<no capture file>")[-600:])
     assert len(turns) >= 1, "the TUI never sent the typed line"
     msgs = turns[0]["messages"]
     assert msgs[-1]["content"] == "hi", msgs[-1]
