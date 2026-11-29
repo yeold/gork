@@ -1,3 +1,24 @@
+gork (1.7.1) unstable; urgency=medium
+
+  * Fixed: `--a2a --trust` did nothing.  An A2A task approved every tool call
+    without asking, so a client holding the token could write files.  Without
+    `--trust` a task now declines a write, an edit or an MCP call; reads run
+    either way, and `run_command` still needs `GORK_ALLOW_RUN`.
+  * Fixed: the 1.7.0 packages shipped without the TUI.  The TUI, MCP, ACP and
+    A2A became opt-in in configure, but debian/rules, gork.spec and the macOS,
+    Cygwin and BSD build scripts passed none of the flags, so the .deb, the
+    .rpm, the macOS tarball and `gork.exe` had no TUI (and no MCP), and the
+    Cygwin package test failed waiting for `Trust this directory`.
+  * Fixed: the GitHub Actions build, red since the flags became opt-in.
+  * Changed: the packaged builds on systems with `fork` (Linux, BSD, macOS,
+    Cygwin) enable the A2A server; `cygpack.sh` refuses to pack a `gork.exe`
+    without a TUI.
+  * Documentation: README, BUILD, HACKING, MAINTAINING and the per-system
+    build recipes describe the opt-in flags, the A2A server and its trust
+    model, and the MCP request handlers as they actually are.
+
+ -- Yeold <isac.selea@gmail.com>  Sun, 29 Nov 2026 15:38:32 +0100
+
 gork (1.7.0) unstable; urgency=medium
 
   * New: Agent2Agent (A2A) server (`--a2a PORT`) so other agents can delegate to gork.

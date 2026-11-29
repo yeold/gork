@@ -1,4 +1,4 @@
-AC_INIT([gork], [1.7.0])
+AC_INIT([gork], [1.7.1])
 AC_CONFIG_SRCDIR([main.c])
 AM_INIT_AUTOMAKE([foreign subdir-objects])
 AC_PROG_CC
