@@ -43,7 +43,8 @@
 
 /* ------------------------------------------------------------------ global state */
 
-extern int a2a_trust_mode;          /* --a2a-trust: auto-approve */
+extern int a2a_trust_mode;          /* --a2a --trust: approve what asks */
+extern int a2a_task_mode;           /* set while a task runs; see main.c */
 extern char *a2a_bearer_token;      /* from config */
 extern const struct conn *a2a_global_conn; /* for tasks */
 
@@ -53,6 +54,19 @@ extern const char *VERSION_STR;       /* from main.c */
 
 extern int append_text_message(cJSON *messages, const char *role, const char *text);
 extern int run_task(const struct conn *c, cJSON *messages);
+
+/* A task runs inside the server, with nobody to answer an approval: mark the
+   run so main.c's approved() declines a tool that would ask, unless the
+   server was started with --trust. */
+static int run_a2a_task(const struct conn *c, cJSON *messages)
+{
+    int rc;
+
+    a2a_task_mode = 1;
+    rc = run_task(c, messages);
+    a2a_task_mode = 0;
+    return rc;
+}
 
 /* ------------------------------------------------------------------ task */
 
@@ -564,6 +578,7 @@ static cJSON *a2a_extract_text(cJSON *parts)
 
 static void a2a_handle_message_send(int fd, cJSON *id, cJSON *params)
 {
+    int    rc;
     cJSON *msg = cJSON_GetObjectItem(params, "message");
     if (!msg) { a2a_send_error(fd, id, -32602, "message/send needs message"); return; }
 
@@ -611,7 +626,7 @@ static void a2a_handle_message_send(int fd, cJSON *id, cJSON *params)
     cJSON_Delete(text);
 
     /* run the task synchronously */
-    int rc = run_task(task->conn, task->messages);
+    rc = run_a2a_task(task->conn, task->messages);
     if (rc != 1) {
         a2a_task_set_status(task, "failed");
         a2a_send_error(fd, id, -32603, "task failed");
@@ -737,7 +752,7 @@ static void a2a_handle_message_stream(int fd, cJSON *id, cJSON *params)
     /* The run itself is synchronous -- the relay has no hook to hand back
        tokens -- so what streams is the status on either side of it and the
        result: "working", then "completed" with the artifact, then [DONE]. */
-    rc = run_task(task->conn, task->messages);
+    rc = run_a2a_task(task->conn, task->messages);
     if (rc != 1) {
         a2a_task_set_status(task, "failed");
     } else {

@@ -1148,6 +1148,14 @@ static int aborted;
    a terminal.  Defined here because the approval and abort seams below use
    them, long before acp.c's hooks appear.  Guarded like every other use of
    them: the front end needs fork, so a GORK_NO_FORK build has none. */
+
+/* Set while an A2A task runs.  There is no one to ask over the protocol, so
+   a tool that would prompt is declined unless --a2a --trust was given; see
+   approved().  Outside the GORK_NO_FORK guard because approved() is. */
+#ifdef GORK_A2A
+int a2a_task_mode;
+#endif
+
 #ifndef GORK_NO_FORK
 static int acp_mode;                    /* set by acp_run(): no TUI, no prompts */
 static int acp_wanted;                  /* --acp was given on the command line */
@@ -1780,6 +1788,15 @@ static int approved(const char *call_id, const char *name, int ask,
     }
 #else
     (void) call_id;             /* no editor, so no card to name */
+#endif
+#ifdef GORK_A2A
+    /* A2A has no approval channel: a task's tool call that would ask is
+       declined, unless the server was started with --a2a --trust.  Reads
+       never ask, so they run either way. */
+    if (a2a_task_mode) {
+        if (!ask || *always) return 1;
+        return a2a_trust_mode;
+    }
 #endif
     if (!interactive_mode || !ask || *always) return 1;
     detail = describe_input(input);
@@ -3625,8 +3642,10 @@ static void print_help(const char *prog)
            "editor's agent.\n");
 #endif
 #ifdef GORK_A2A
-    printf("--a2a PORT: serve Agent2Agent on TCP PORT (default 8445).\n");
-    printf("--a2a --trust PORT: same, but auto-approve all operations.\n");
+    printf("--a2a PORT: serve Agent2Agent on TCP PORT (default 8445).  A\n"
+           "  tool call that would ask is declined; reads still run.\n");
+    printf("--a2a --trust PORT: same, but approve the tool calls that ask\n"
+           "  (writes, MCP calls).  run_command still needs GORK_ALLOW_RUN.\n");
 #endif
     printf("\nSettings: %s, `key = value`, or the variable shown; the\n"
            "variable beats the file.  An empty `default` takes the "

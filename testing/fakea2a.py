@@ -244,8 +244,23 @@ def check_auth_required(base, port):
     ok("auth required: non-card endpoints return 401 without bearer")
 
 
+def check_no_trust_declines(base, bearer, api, tmp):
+    """No --trust: a tool call that would ask is declined, not approved."""
+    c = A2AClient(base, bearer)
+    path = os.path.join(tmp, "denied.txt")
+    api.add(tool_use("toolu_d", "write_file",
+                     {"path": path, "content": "no\n"}),
+            answer("the write was declined"))
+
+    r = c.send({"role": "user", "parts": [{"type": "text", "text": "write it"}]})
+    task = r["result"]
+    assert task["status"] == "completed", task
+    assert not os.path.exists(path), "the write ran without --trust"
+    ok("without --trust a write is declined")
+
+
 def check_trust_mode(base, bearer, api, tmp):
-    """--a2a-trust auto-approves tool calls without interactive prompt."""
+    """--a2a --trust approves the tool calls that would otherwise ask."""
     c = A2AClient(base, bearer)
     path = os.path.join(tmp, "trusted.txt")
     api.add(tool_use("toolu_t", "write_file",
@@ -411,6 +426,7 @@ def main():
         check_agent_card(base, bearer, a2a_port)
         tid = check_message_send(base, bearer, api, tmp)
         check_tasks_get(base, bearer, tid)
+        check_no_trust_declines(base, bearer, api, tmp)
         check_message_stream(base, bearer, api)
         check_push_notification(base, bearer, api)
         check_tasks_cancel(base, bearer, api)
