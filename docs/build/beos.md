@@ -20,7 +20,7 @@ Then gork, by hand, with `beos.c`: libroot has no `realpath`, and the
 
 ```sh
 for f in main relay tui mcp beos cJSON/cJSON; do
-    gcc -O -I/boot/home/config/include -I/boot/home/config/include/ncurses -c $f.c
+    gcc -O -DGORK_TUI -DGORK_MCP -I/boot/home/config/include -I/boot/home/config/include/ncurses -c $f.c
 done
 gcc -o gork *.o -L/boot/home/config/lib -lncurses -lnet
 ```

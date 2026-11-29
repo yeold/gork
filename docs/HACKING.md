@@ -13,6 +13,8 @@ are made.
 | [tui.c](../tui.c), [tui.h](../tui.h) | Interactive chat pane, input line, approvals |
 | [mcp.c](../mcp.c), [mcp.h](../mcp.h) | MCP client: stdio servers, JSON-RPC, tool calls |
 | [acp.c](../acp.c), [acp.h](../acp.h) | ACP front end (`--acp`): gork as the agent an editor drives, JSON-RPC 2.0 on stdin/stdout; `main.c` owns the conversation and fills in `struct acp_hooks` |
+| [a2a.c](../a2a.c), [a2a.h](../a2a.h) | A2A front end (`--a2a PORT`): an HTTP server speaking JSON-RPC 2.0 -- agent card, `message/send`, `message/stream` (Server-Sent Events), `tasks/get`, `tasks/cancel`, `tasks/pushNotificationConfig/*`, bearer auth |
+| [serline.c](../serline.c), [serline.h](../serline.h) | The serial port for a build with no network (`--with-serial`, the `-nonet` packages): the same frames `relay.c` sends, to `gork-relay -S` (termios on Unix, the UART on DOS, the Win32 comm API) |
 | [port.h](../port.h), [win.c](../win.c) | What differs without `fork` (DOS, Windows); the Windows replacements for POSIX calls |
 | [Makefile.dj](../Makefile.dj), [dosbuild.sh](../dosbuild.sh), [Makefile.w32](../Makefile.w32), [winbuild.sh](../winbuild.sh) | The DOS (DJGPP) and Windows (MinGW) cross builds |
 | [cygpack.sh](../cygpack.sh) | Packs the Cygwin build as the `win32` zip |
@@ -24,12 +26,14 @@ are made.
 | [fwlibc.c](../fwlibc.c), [fwinclude/](../fwinclude/), [ip.c](../ip.c) | Shared by the firmware ports: strings, numbers, `printf`, stdio and dates; the standard headers; gork's own TCP/IP, on a network card the port gives it (`ip.h`) |
 | [uefibuild.sh](../uefibuild.sh), [uefi/](../uefi/) | The UEFI build: `gorkx64.efi` and `gorkaa64.efi`, with a C library of its own (`libc.c`), sockets on the firmware's TCP4 (`net.c`) or on gork's own TCP/IP for firmware without (`../ip.c`, on the card through `card.c`), and the standard headers |
 | [nt3crt.c](../nt3crt.c) | What `gorknt3.exe` needs to use `crtdll.dll` |
-| [configure.ac](../configure.ac), [Makefile.am](../Makefile.am) | Build: curses detection, compiler flags, sources |
+| [configure.ac](../configure.ac), [Makefile.am](../Makefile.am) | Build: curses detection, compiler flags, sources; the TUI, MCP, ACP and A2A are opt-in (`--enable-*`) |
+| [matrix-bridge/](../matrix-bridge/) | A Python bot (not built, not part of the binary) that bridges Matrix rooms to a running `gork --a2a` |
 | [cJSON/](../cJSON/) | Vendored JSON parser |
 | [docs/BUILD.md](BUILD.md) | Build instructions per operating system; the systems built by hand have their own guide in [docs/build/](build/) |
 | [testing/](../testing/) | Fakes and checks; [docs/TODO-VMS.md](TODO-VMS.md) is the plan for scripts that rebuild the test VMs |
 | [gork.spec](../gork.spec), [debian/](../debian/) | RPM and deb packaging |
 | [Jenkinsfile](../Jenkinsfile), [release.sh](../release.sh) | CI: tarball and packages; tag builds publish releases |
+| [.github/workflows/build.yml](../.github/workflows/build.yml) | GitHub Actions: macOS and Cygwin builds and the Cygwin package test, the native Windows build, the release assets |
 | [images/](../images/) | Icon, installed to the hicolor theme |
 
 ## The loop
@@ -101,7 +105,7 @@ asserts the wire shape: headers, tool declaration, the verbatim assistant
 echo, and one correctly-matched `tool_result` in a single user turn. This is
 the check that fails if the loop breaks. With `GORK_RELAY` naming a
 [gork-relay](https://github.com/yeold/gork-relay) binary, every fake API
-sits behind it. A build made `--without-tui` or `--without-mcp` skips the
+sits behind it. A build made `--disable-tui` or `--disable-mcp` skips the
 checks it cannot run, and says so.
 
 A build `--with-openssl` also has `testing/tlstest.py` (TLS of its own,
@@ -191,3 +195,13 @@ the package on a CD and runs `vmcheck.sh` there on the serial console.
 The disks are kept in `$GORK_VM` as compressed qcow2 and the downloads
 dropped, as `bsdbuild.sh` drops the sets once unpacked; everything is
 checksum-pinned.
+
+Every hand-written build script names the feature defines itself, since it
+does not use `configure`: `-DGORK_TUI` for a build with the TUI,
+`-DGORK_NO_MCP` for one whose link line has no `mcp.c`, and so on. A script
+that passes only `-DGORK_VERSION` still builds, silently, the batch-only
+variant. `configure` builds are opt-in the other way round:
+`--enable-tui --enable-mcp --enable-acp` (`--enable-a2a` for the server). The
+`.deb`, the `.rpm`, the Linux binaries, and the macOS and Cygwin packages pass
+all four; the BSD packages pass MCP and A2A but deliberately not ACP; the
+builds without `fork` pass `-DGORK_NO_MCP`/`-DGORK_NO_ACP` or link neither.

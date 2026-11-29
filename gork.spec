@@ -22,7 +22,9 @@ vendored cJSON, and talks plaintext HTTP/1.0 to a TLS relay.
 %autosetup
 
 %build
-%configure
+# The TUI, MCP and ACP are opt-in in configure.ac: without these the rpm is
+# the batch-only binary ("this build has no TUI").  A2A is source-only.
+%configure --enable-tui --enable-mcp --enable-acp --enable-a2a
 # Linked against one distribution's shared libncursesw, the package runs
 # only on that one: openSUSE builds curses --enable-reentrant, which hides
 # stdscr, curscr, LINES and COLS, so the first word gork says there is

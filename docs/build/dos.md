@@ -20,7 +20,7 @@ With a DJGPP you already have, on DOS or as a cross compiler, unpack
 
 ```sh
 make -f Makefile.dj CC=i586-pc-msdosdjgpp-gcc PDCURSES=/path/to/pdcurses \
-    WATT=/path/to/watt/net/watt
+    WATT=/path/to/watt/net/watt DEFS=-DGORK_TUI
 ```
 
 `python3 testing/dostest.py` then checks that zip on FreeDOS in QEMU, or

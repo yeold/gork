@@ -7,7 +7,7 @@ AT&T's C compiler, curses and the socket libraries; `-Xa` asks for ANSI C,
 and `svr40.c` supplies `mkstemp`:
 
 ```sh
-for f in main relay tui mcp svr40 cJSON/cJSON; do cc -Xa -O -c $f.c; done
+for f in main relay tui mcp svr40 cJSON/cJSON; do cc -Xa -O -DGORK_TUI -DGORK_MCP -c $f.c; done
 cc -o gork main.o relay.o tui.o mcp.o svr40.o cJSON.o \
     -lcurses -lsocket -lnsl -lm
 ```

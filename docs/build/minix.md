@@ -13,7 +13,7 @@ for p in em_cemcom.ansi em_opt i386/cg i386/as em_led; do
     chmem =8000000 /usr/lib/$p
 done
 for f in main relay tui mcp minix2 cJSON/cJSON; do
-    cc -D_POSIX_SOURCE -D_MINIX -c $f.c
+    cc -D_POSIX_SOURCE -D_MINIX -DGORK_TUI -DGORK_MCP -c $f.c
 done
 cc -o gork main.o relay.o tui.o mcp.o minix2.o cJSON.o -lcurses -lm
 chmem =4000000 gork

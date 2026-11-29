@@ -62,7 +62,8 @@ With a MinGW you already have, on Windows or as a cross compiler, build
 `wincon/pdcurses.a` in the PDCurses 3.9 source and run:
 
 ```sh
-make -f Makefile.w32 CC=i686-w64-mingw32-gcc PDCURSES=/path/to/PDCurses-3.9
+make -f Makefile.w32 CC=i686-w64-mingw32-gcc PDCURSES=/path/to/PDCurses-3.9 \
+    DEFS='-DGORK_TUI -DGORK_NO_MCP'
 ```
 
 `python3 testing/wintest.py wine gork.exe` then checks it under Wine, and

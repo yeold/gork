@@ -21,7 +21,7 @@ declare calls the library does not have, and its `readdir` and
 
 ```sh
 for f in main relay tui mcp nextstep cJSON/cJSON; do
-    cc -posix -O -I/usr/local/include -c $f.c
+    cc -posix -O -DGORK_TUI -DGORK_MCP -I/usr/local/include -c $f.c
 done
 cc -posix -o gork main.o relay.o tui.o mcp.o nextstep.o cJSON.o \
     -L/usr/local/lib -lncurses -lm

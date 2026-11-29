@@ -36,7 +36,7 @@ docker run --rm -e TAG_NAME -v "$PWD":/src:ro -v "$PWD/out":/out debian:stable s
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y git build-essential autoconf automake libncurses-dev >/dev/null
     cp -r /src /tmp/src && cd /tmp/src
-    autoreconf -i && ./configure --enable-tui --enable-mcp --enable-acp && make dist
+    autoreconf -i && ./configure --enable-tui --enable-mcp --enable-acp --enable-a2a && make dist
     cp gork-*.tar.gz /out/ && chown -R '"$(id -u):$(id -g)"' /out'
                 '''
             }
@@ -56,7 +56,7 @@ docker run --rm -e TAG_NAME -v "$PWD":/src:ro -v "$PWD/out":/out debian:stable s
     export GORK_RELAY=$(sh testing/getrelay.sh)
     for o in --disable-tui --disable-mcp --with-openssl --with-serial; do
         echo "== $o"
-        mkdir /tmp/b$o && cd /tmp/b$o && /tmp/src/configure $o --enable-acp >/dev/null && make
+        mkdir /tmp/b$o && cd /tmp/b$o && /tmp/src/configure $o --enable-acp --enable-a2a >/dev/null && make
         cd /tmp/src
         case $o in
         --with-serial) python3 testing/serialtest.py /tmp/b$o/gork ;;
@@ -64,11 +64,13 @@ docker run --rm -e TAG_NAME -v "$PWD":/src:ro -v "$PWD/out":/out debian:stable s
                         python3 testing/tlstest.py /tmp/b$o/gork ;;
         *) python3 testing/looptest.py /tmp/b$o/gork ;;
         esac
-        # ACP is in every one of these builds: it needs fork, and nothing else
-        # --with-serial (-DGORK_SERIAL) has no TCP/IP, only serial transport;
-        # fakeacp.py speaks HTTP, so it cannot run there.
+        # ACP and A2A are in every one of these builds: both need fork, and
+        # nothing else.  --with-serial (-DGORK_SERIAL) has no TCP/IP, only
+        # serial transport; fakeacp.py and fakea2a.py speak HTTP, so they
+        # cannot run there.
         if [ "$o" != "--with-serial" ]; then
             python3 testing/fakeacp.py /tmp/b$o/gork
+            python3 testing/fakea2a.py /tmp/b$o/gork
         fi
     done
 '

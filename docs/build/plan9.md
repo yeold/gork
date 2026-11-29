@@ -9,7 +9,7 @@ nothing of its own, hence `-DGORK_PLAN9`:
 
 ```sh
 for f in main relay mcp notui plan9 cJSON/cJSON; do
-    pcc -DGORK_PLAN9 -D_POSIX_SOURCE -D_BSD_EXTENSION -D_SUSV2_SOURCE \
+    pcc -DGORK_PLAN9 -DGORK_MCP -D_POSIX_SOURCE -D_BSD_EXTENSION -D_SUSV2_SOURCE \
         -D_C99_SNPRINTF_EXTENSION -c $f.c
 done
 pcc -o gork main.6 relay.6 mcp.6 notui.6 plan9.6 cJSON.6

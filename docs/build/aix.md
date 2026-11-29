@@ -9,7 +9,7 @@ was sold apart, so use gcc (2.8.1 here, installed as `xgcc` on the disk
 image used). Curses and the sockets are in the system libraries:
 
 ```sh
-for f in main relay tui mcp cJSON/cJSON; do gcc -O -c $f.c; done
+for f in main relay tui mcp cJSON/cJSON; do gcc -O -DGORK_TUI -DGORK_MCP -c $f.c; done
 gcc -o gork main.o relay.o tui.o mcp.o cJSON.o -lcurses -lm
 ```
 
@@ -30,7 +30,7 @@ There is no `configure` route; compile by hand, with `aixps2.c` for what
 the system lacks:
 
 ```sh
-cc -c main.c relay.c tui.c mcp.c aixps2.c cJSON/cJSON.c
+cc -DGORK_TUI -DGORK_MCP -c main.c relay.c tui.c mcp.c aixps2.c cJSON/cJSON.c
 cc -o gork main.o relay.o tui.o mcp.o aixps2.o cJSON.o -lcurses -lm
 ```
 

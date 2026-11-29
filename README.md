@@ -16,8 +16,8 @@ as well on a current Linux, macOS or Windows 11. One codebase for all of
 them, with a batch CLI mode and a full-screen interactive curses TUI. The
 [table below](#tested-systems) says what it has been run on.
 
-It is small: about 8,100 lines of strict ANSI C89 in its five main files
-(main.c, relay.c, tui.c, mcp.c, acp.c) and a binary of about 120 KB (x86-64 Linux,
+It is small: about 9,700 lines of strict ANSI C89 in its six main files
+(main.c, relay.c, tui.c, mcp.c, acp.c, a2a.c) and a binary of about 120 KB (x86-64 Linux,
 `-O2`, dynamic, stripped), with no dependencies beyond libc, a curses
 library (`ncurses`, System V `curses`, or `PDCurses`) and the vendored cJSON.
 It builds with gcc 2.4.5, with a single compiler command where `configure`
@@ -36,11 +36,12 @@ runs on, and where to download it.
 
 ## Features at a glance
 
-- **Strict ANSI C89 / ISO C90**: ~8,100 lines of portable C in the five main files (a few thousand more across the per-system ports), a ~120 KB stripped binary, no C99, no threads, no OpenSSL/TLS library required on the target machine.
+- **Strict ANSI C89 / ISO C90**: ~9,700 lines of portable C in the six main files (a few thousand more across the per-system ports), a ~120 KB stripped binary, no C99, no threads, no OpenSSL/TLS library required on the target machine.
 - **Runs across four decades of hardware and OSes**: 16-bit real-mode MS-DOS (8086, 640 KB RAM) and 32-bit DOS (DJGPP), Windows 1.0 to 11 and NT 3.1+, early Linux (kernel 1.0, Slackware, Debian), FreeBSD/NetBSD/OpenBSD/DragonFly/MidnightBSD, commercial Unix (SunOS 4, Solaris, illumos, AIX, HP-UX, SVR4), NeXTSTEP/OPENSTEP, OS/2 Warp, BeOS, Haiku, QNX, Minix 2 & 3, Plan 9 (9front), GNU/Hurd, macOS (PowerPC Tiger to Apple silicon), classic Mac OS on 68k, bare-metal UEFI (`x86-64` and `arm64`, with its own built-in TCP/IP stack when firmware lacks one), and the barebox and GRUB boot loaders (as a command, on that stack).
 - **Full agentic coding workflow**: local tools for reading, creating and editing files (`read_file`, `write_file`, `edit_file`), directory listing (`list_dir`), shell command execution (`run_command`), project rules (`GORK.md`), `SKILL.md` skills (compatible with Claude Code and Cline), and **Model Context Protocol (MCP)** servers over stdio and streamable HTTP.
 - **Interactive curses TUI & batch CLI**: full-screen terminal chat interface with tool approval prompts, directory trust, context window tracking and auto-compaction (`/compact`), or scriptable one-shot batch mode.
 - **Agent Client Protocol (ACP)**: `./gork --acp` makes gork the agent an editor drives over JSON-RPC 2.0 on stdin/stdout -- streamed text, tool-call cards and approval prompts in the editor's own chat pane, no terminal involved.
+- **Agent2Agent (A2A)**: `./gork --a2a PORT` makes gork a remote agent other agents delegate to over HTTP -- an agent card for discovery, `message/send`, `message/stream` (Server-Sent Events), `tasks/get`, `tasks/cancel` and push-notification webhooks, behind a bearer token. [matrix-bridge/](matrix-bridge/) puts a Matrix room on top of it.
 - **Anthropic, OpenAI & local LLMs**: native `/v1/messages` and `/v1/chat/completions` (`protocol = openai`) support for Claude, OpenAI, Ollama, llama.cpp, LM Studio and vLLM over TCP/IP or IPX/SPX.
 
 ## Contents
@@ -53,6 +54,7 @@ runs on, and where to download it.
 - [Run](#run)
   - [Interactive TUI](#interactive)
   - [Editors: the Agent Client Protocol](#acp)
+  - [Remote agents: the Agent2Agent protocol](#a2a)
   - [Local models (LM Studio, Ollama, llama.cpp, OpenAI)](#local-models)
   - [Without TCP/IP: IPX/SPX](#without-tcpip-spx)
   - [Without any network: a serial line](#serial)
@@ -98,7 +100,7 @@ of `testing/looptest.py`.
 | BeOS | R5 (2000; the free Personal Edition, gcc 2.9 from the 5.0.1 developer tools), with ncurses 5.9 built there, in QEMU | | BONE, 5.0.3: untested |
 | macOS | Mac OS X 10.4 Tiger on PowerPC (2005, gcc 4.0 from Xcode 2.0, system ncurses 5.4), in QEMU | 26.6 on arm64 (Apple clang 21) | 10.0 to 10.3: untested |
 | Windows (native, experimental; the `win32-legacy` package) | Windows NT 3.1 (1993), with `gorknt3.exe` from the same package; `gork.exe` from NT 3.51 and the first Windows 95 (both 1995), each with `msvcrt.dll` added. Built with MinGW, PDCurses and Winsock 1.1 | Windows 95 OSR2, NT 4.0, 98 SE, Me, 2000, XP SP3, 11, Server 2025; Wine 10 | |
-| Windows (Cygwin; the `win32` package) | Cygwin 3.6 on Windows Server 2025 (gcc 14, ncurses 6.5) | | 64-bit Windows 10 and later only. The package was run on GitHub's Windows runner, batch mode only |
+| Windows (Cygwin; the `win32` package) | Cygwin 3.6 on Windows Server 2025 (gcc 14, ncurses 6.5) | | 64-bit Windows 10 and later only. The unpacked package is tested on GitHub's Windows runner with no Cygwin on `PATH`: the suite, and the TUI in a console |
 | DOS, 32-bit (experimental; the `dos` package) | MS-DOS 3.30 (1988), with DJGPP, PDCurses and Watt-32, 386 or better | MS-DOS 4.01 and 6.22, DR-DOS 7.03, FreeDOS 1.3; in a DOS box under Windows 1.04 (1987, on MS-DOS 3.30), 2.03 and 2.11 (on MS-DOS 4.01), 3.0 and 3.1 (386 enhanced mode) | MS-DOS 2 and Windows/386 2.11: use the 16-bit build (DJGPP needs DOS 3) |
 | UEFI (experimental; the `uefi` package) | UEFI 2.70 on x86-64, no operating system: `gorkx64.efi` from the UEFI shell, on the firmware's TCP/IP; EDK2's OVMF 2025.02, in QEMU. Batch mode only | arm64 (`gorkaa64.efi`), on EDK2's AAVMF in QEMU; U-Boot 2025.01 (arm64, in QEMU) and firmware with no TCP/IP of its own, on gork's own | Real PC firmware: untested |
 | barebox (experimental; the `barebox-arm64` package) | barebox 2026.09 on arm64, as a `gork` command built in, on gork's own TCP/IP: QEMU's `virt` machine. Batch mode only | | Real boards: untested |
@@ -118,8 +120,8 @@ pseudo-terminal; the TUI could not be run there.
 
 Everything but SuSE 8.1, Haiku, NetBSD 10.1, openSUSE and Windows 11 ran
 in QEMU or, for Debian 2.1 and 2.2, in Docker; macOS and Cygwin run on
-GitHub Actions (`.github/workflows/build.yml`), batch mode and the suite
-only. The oldest Linux and BSD systems are compiled by hand.
+GitHub Actions (`.github/workflows/build.yml`), the whole suite, the TUI
+checks included. The oldest Linux and BSD systems are compiled by hand.
 [docs/BUILD.md](docs/BUILD.md) has the instructions for every system
 here, [docs/TODO-OSES.md](docs/TODO-OSES.md) the ones still to try, and
 [docs/TODO-REAL.md](docs/TODO-REAL.md) the ones that have only met an
@@ -160,6 +162,11 @@ There are two Windows packages:
 | `gork-<version>-win32.zip` | 64-bit Windows 10 and later. The Cygwin build, with the Cygwin DLLs it needs; start `gork.cmd` | yes | a POSIX shell, `bin\sh.exe` in the package |
 | `gork-<version>-win32-legacy.zip` | Windows 95 and NT 3.51 up to Windows 11: one small 32-bit `gork.exe`. `gorknt3.exe` beside it is the same for NT 3.1 and 3.5 | **no** (see [MCP servers](#mcp-servers)) | `cmd.exe` (`COMMAND.COM` on Windows 9x) |
 
+The TUI is in every package built for a system with curses (the firmware
+packages and `mac68k` are batch mode). MCP, ACP and A2A need `fork`: the
+Linux, macOS and Cygwin packages have all three, the BSD packages all but ACP,
+and the DOS, `win32-legacy`, KolibriOS and firmware packages none of them.
+
 ## Why a relay
 
 Modern TLS is not reachable from the machines gork is for: no usable OpenSSL,
@@ -196,7 +203,7 @@ gork uses autotools. From a release tarball, or any tree that already has
 `./configure`:
 
 ```sh
-./configure
+./configure --enable-tui --enable-mcp --enable-acp
 make
 ```
 
@@ -205,9 +212,15 @@ automake):
 
 ```sh
 autoreconf -i
-./configure
+./configure --enable-tui --enable-mcp --enable-acp
 make
 ```
+
+The TUI, MCP and ACP are opt-in: `./configure` on its own builds the
+batch-only binary, which answers `this build has no TUI` unless a task is
+given on the command line. Add `--enable-a2a` for the A2A server. Each
+feature is independent; a build without MCP has no `/mcp` command and one
+without ACP does not take `--acp`.
 
 Produces `./gork`; `make install` puts it in `/usr/local/bin` (change with
 `./configure --prefix=...`). cJSON is vendored in [cJSON/](cJSON/); the only
@@ -313,6 +326,10 @@ shows it, and so does the status bar. It starts at `default_effort`.
 `/save [path]` writes the conversation to `.gork/session.json` (`_gork/session.jsn`
 on Windows) or the given file; `/load [path]` (or `/resume [path]`) restores it.
 
+`/mcp` lists the MCP servers with their index, transport, protocol, tool count
+and whether they are running; `/mcp stop N` stops server N. `/mcp restart N` is
+not wired up yet -- it says to restart gork.
+
 <a id="acp"></a>
 ### Editors: the Agent Client Protocol
 
@@ -334,6 +351,44 @@ gork may touch, and `allow always` there is remembered exactly as the TUI's
 
 Not in the DOS, Windows or firmware builds: those have no `fork`, and ACP
 needs one. The checks are `testing/fakeacp.py`.
+
+<a id="a2a"></a>
+### Remote agents: the Agent2Agent protocol
+
+With `--a2a PORT` gork is a server another agent delegates to, over the
+[Agent2Agent protocol](https://a2a-protocol.org/latest/specification/)
+(JSON-RPC 2.0 over HTTP, A2A version 1.0):
+
+```sh
+./gork --a2a 8445
+```
+
+`GET /.well-known/agent-card.json` is the card a client reads first, and it
+needs no token. The rest does, if `a2a_token` is set in the config (or
+`A2A_TOKEN` in the environment): `Authorization: Bearer <token>`, or a 401.
+With no token set none is asked for, so put it only on a network you trust.
+
+A task is one conversation: `message/send` with text parts starts it and
+returns the task, and the client polls `tasks/get` for the answer, or
+subscribes with `message/stream` and gets `working` and `completed` events as
+Server-Sent Events, the artifact last. `tasks/cancel` stops one. A client that
+would rather be called back registers a webhook with
+`tasks/pushNotificationConfig/set`, and gork POSTs the task's status and
+artifact to it, with the secret it was given.
+
+A task runs the batch-mode tools in gork's working directory (`allow` applies
+as usual), and there is no channel to ask anyone anything: a tool call that
+would prompt -- a write, an edit, an MCP call -- is declined and the model is
+told so. `--a2a --trust PORT` approves those instead; reads run either way.
+`run_command` stays off unless `GORK_ALLOW_RUN` is set, trust or not. So run it
+as a user that may touch only what you mean to expose. It needs a `relay` -- a
+task makes API calls -- and `--a2a` exits without one.
+
+The packages for Unix, macOS and Cygwin have it; the DOS, legacy-Windows,
+KolibriOS and firmware builds cannot, since A2A needs `fork`.
+
+[matrix-bridge/](matrix-bridge/README.md) is a Python bot that puts a Matrix
+room on top of this endpoint, one task per room conversation.
 
 <a id="local-models"></a>
 ### Local models (LM Studio, Ollama, llama.cpp, vLLM & OpenAI)
@@ -469,6 +524,7 @@ read the config file, and none has MCP servers, so there is no `mcp.json`.
 | `default_effort` | `AGENT_DEFAULT_EFFORT` | *(unset: model default)* | Reasoning effort at startup: `low`, `medium`, `high`, `xhigh` or `max`, sent as `output_config.effort` (`reasoning_effort` with `protocol = openai`); `/effort` changes it in the TUI |
 | `ca_file` | `AGENT_CA_FILE` | *(none)* | Build `--with-openssl`: a PEM file of certificates trusted beside the system's, for a server with a self-signed certificate. Covers the API and `https://` MCP servers |
 | `tls_verify` | `AGENT_TLS_VERIFY` | `yes` | Build `--with-openssl`: `no` takes any certificate, unchecked, for the API and MCP servers alike |
+| `a2a_token` | `A2A_TOKEN` | *(none: no auth)* | Bearer token an A2A client must send (see [Remote agents](#a2a)) |
 
 A set environment variable beats the file, and gork says so at startup (e.g. `model meta/muse-glimmer from AGENT_MODEL overrides ~/.gork.conf`), since a stale `export` in an old shell is easy to forget. If the file holds `api_key` and
 anyone but you can read it, gork refuses to start: `chmod 600 ~/.gork.conf`.
@@ -576,8 +632,19 @@ TLS: an `https://` server is reached through a relay that has, named by
           "headers": { "Authorization": "Bearer ..." } }
 ```
 
-Only tools are supported -- not MCP resources, prompts,
-or sampling. Non-text tool output (images, audio) is replaced by a note.
+`"headers"` sends any header as given; `"auth": { "type": "bearer",
+"token": "..." }` is shorthand for the `Authorization: Bearer` one. Both apply
+to HTTP servers only.
+
+Tools are the only thing gork asks a server for and offers the model. The
+client also declares the `resources`, `prompts` and `sampling` capabilities in
+`initialize` and answers those requests when a server makes them, but the
+handlers are placeholders: `resources/list` offers one `file:///workspace`
+entry and `resources/read` answers `[resource content not implemented]`,
+`prompts/list` returns two built-in prompts (`gork.code_review` and
+`gork.summarize`), and `sampling/createMessage` returns a fixed reply instead
+of calling the model. Non-text tool output (images, audio) is replaced by a
+note.
 
 ### Tools
 
@@ -625,6 +692,13 @@ interrupt it too.
 
 ## Known gaps
 
+- **A2A has no per-call approval.** A task declines any tool call that would
+  ask unless the server was started with `--a2a --trust`; there is no
+  `input-required` round trip for a client to answer one, so the choice is per
+  server, not per call.
+- **The MCP `resources`, `prompts` and `sampling` handlers are placeholders**
+  (see [MCP servers](#mcp-servers)): the capabilities are declared and the
+  requests answered, but nothing is really read, prompted or sampled yet.
 - **The TUI is only partly covered by the test suites.** They drive the
   trust prompt, approvals, Esc, a pasted block, the reply arriving as it
   streams, `/effort`, `/save`, `/load`, `/resume`, `/compact`, `/new` and

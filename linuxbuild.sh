@@ -53,9 +53,9 @@ for a in $ARCHES; do
         # with 64-bit inode numbers (XFS, btrfs, overlayfs) otherwise reads as
         # empty, and stat() fails there.
         "$host-gcc" -std=gnu89 -O2 -static -D_FILE_OFFSET_BITS=64 \
-            -DGORK_UNICODE -DGORK_TUI -DGORK_MCP -DGORK_ACP -DVERSION="\"$gver\"" \
+            -DGORK_UNICODE -DGORK_TUI -DGORK_MCP -DGORK_ACP -DGORK_A2A -DVERSION="\"$gver\"" \
             -I"$b/nc/include/ncursesw" -I"$b/nc/include" -o "$b/gork" \
-            main.c relay.c tui.c mcp.c acp.c cJSON/cJSON.c \
+            main.c relay.c tui.c mcp.c acp.c a2a.c cJSON/cJSON.c \
             -L"$b/nc/lib" -lncursesw -lm 2>"$b/link.log" || \
             { cat "$b/link.log"; exit 1; }
     "$host-strip" "$b/gork"

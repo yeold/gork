@@ -28,7 +28,9 @@ jobs:
       - uses: actions/checkout@v5
       # curses comes with the system; only the autotools are missing.
       - run: brew install autoconf automake
-      - run: autoreconf -i && ./configure && make
+      # The TUI, MCP, ACP and A2A are opt-in: a plain ./configure builds the
+      # batch-only binary, and the package would have no TUI.
+      - run: autoreconf -i && ./configure --enable-tui --enable-mcp --enable-acp --enable-a2a && make
       - run: ./gork --version
       - run: python3 testing/looptest.py ./gork 2>&1 | tee test.log
       # The log needs a login to read; an annotation does not.
@@ -42,7 +44,8 @@ jobs:
         run: |
           ver=$(sed -n 's/^AC_INIT(\[gork\], \[\(.*\)\])/\1/p' configure.ac)
           make distclean
-          ./configure --disable-dependency-tracking \
+          ./configure --enable-tui --enable-mcp --enable-acp --enable-a2a \
+              --disable-dependency-tracking \
               CFLAGS="-O2 -arch arm64 -arch x86_64 -mmacosx-version-min=11.0"
           make
           test "$(lipo -archs gork)" = "x86_64 arm64"
@@ -95,7 +98,9 @@ jobs:
         with:
           install-dir: C:\cygwin    # where the shell above looks for bash
           packages: gcc-core make autoconf automake libncurses-devel python3 dash zip
-      - run: autoreconf -i && ./configure && make
+      # As on macOS: without these the package is batch-only, and
+      # testing/cygpacktest.py (which drives the TUI) fails on it.
+      - run: autoreconf -i && ./configure --enable-tui --enable-mcp --enable-acp --enable-a2a && make
       - run: ./gork --version
       - run: python3 testing/looptest.py ./gork 2>&1 | tee test.log
       # The log needs a login to read; an annotation does not.

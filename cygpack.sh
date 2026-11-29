@@ -5,12 +5,23 @@
 # descriptions curses reads.  Run in a Cygwin shell, in the source tree,
 # after make; needs zip, dash and ncurses:  sh cygpack.sh [OUT]
 #
+# Build it with the TUI and MCP on (./configure --enable-tui --enable-mcp
+# --enable-acp): a batch-only gork.exe is not the package.
+#
 # The directory with cygwin1.dll is named bin, so Cygwin takes its parent
 # as /: /bin/sh, /usr/share/terminfo and /tmp are found inside the package.
 set -eu
 OUT=${1:-out}
 ver=$(sed -n 's/^AC_INIT(\[gork\], \[\(.*\)\])/\1/p' configure.ac)
 d=gork-$ver-win32
+
+# A gork.exe built without --enable-tui says so at start-up and has no TUI
+# to drive; the package test would catch it only on Windows, after the zip
+# is made.  Refuse to pack it.
+if grep -aq 'this build has no TUI' gork.exe; then
+    echo "cygpack: gork.exe was built without --enable-tui: the package would have no TUI" >&2
+    exit 1
+fi
 
 rm -rf "$d"
 mkdir -p "$OUT" "$d/bin" "$d/tmp"

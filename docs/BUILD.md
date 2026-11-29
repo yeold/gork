@@ -38,13 +38,14 @@ of their own:
 
 ## Everywhere
 
-gork needs a C89 compiler, make, and a curses library with its headers.
-cJSON is vendored; the only link dependencies are curses and `-lm`.
+gork needs a C89 compiler, make, and -- for the TUI -- a curses library with
+its headers. cJSON is vendored; the only link dependencies are curses and
+`-lm`.
 
 From a release tarball, which ships a ready-made `configure`:
 
 ```sh
-./configure
+./configure --enable-tui --enable-mcp --enable-acp
 make
 make install        # /usr/local/bin; change with ./configure --prefix=...
 ```
@@ -54,9 +55,19 @@ automake:
 
 ```sh
 autoreconf -i
-./configure
+./configure --enable-tui --enable-mcp --enable-acp
 make
 ```
+
+The TUI, MCP and ACP are opt-in: a plain `./configure` builds the batch-only
+binary, which refuses to start without a task on the command line (`gork:
+this build has no TUI`). Add `--enable-a2a` for the A2A server. Changing
+these flags in a tree that is already built needs `make clean` first: the
+objects do not depend on the flags, so `make` alone keeps the old ones.
+
+The release packages for Unix, macOS and Cygwin pass `--enable-a2a` too; the
+systems without `fork` (DOS, the legacy Windows build, KolibriOS, the firmware
+ports) cannot have it.
 
 To build on a machine without autotools, run `make dist` on one that has
 them and copy over the resulting `gork-<version>.tar.gz`. On old systems
@@ -67,7 +78,7 @@ Where `configure` cannot run at all, one compiler command builds gork. The
 per-system sections give the exact flags; the general shape is:
 
 ```sh
-gcc -O -o gork main.c relay.c tui.c mcp.c cJSON/cJSON.c -lncurses -lm
+gcc -O -DGORK_TUI -DGORK_MCP -o gork main.c relay.c tui.c mcp.c cJSON/cJSON.c -lncurses -lm
 ```
 
 Cross-compiling works the usual autoconf way, given a cross compiler and
@@ -82,10 +93,12 @@ Useful `configure` arguments:
 
 | Argument | When |
 |---|---|
+| `--enable-tui` | Build the curses TUI (interactive mode). Off by default: without it gork is batch-only |
+| `--enable-mcp` | Build the MCP client (and the TUI `/mcp` command). Off by default |
+| `--enable-acp` | Build the ACP front end (`--acp`). Off by default |
+| `--enable-a2a` | Build the A2A server (`--a2a PORT`). Off by default |
 | `--with-max-file-size=BYTES` | Change the maximum file size `read_file`, `write_file` and `edit_file` accept |
 | `--enable-unicode` / `--disable-unicode` | Force UTF-8 support in the TUI on or off (by default `configure` enables it when `ncursesw` and `locale.h` are present and falls back to ASCII otherwise) |
-| `--without-tui` | Build without curses (batch mode only) |
-| `--without-mcp` | Build without the MCP client |
 | `--with-openssl[=DIR]` | Do TLS with OpenSSL (1.0.2 or later; under `DIR` if given), so that no relay is needed. Needs `libssl-dev` / `openssl-devel` |
 | `--with-serial` | No network: everything over a serial line to `gork-relay -S` ([SERIAL.md](SERIAL.md)). Needs only `termios.h` |
 | `CPPFLAGS=-I/usr/include/ncurses` | `/usr/include/curses.h` is not ncurses but ncurses is installed |
@@ -127,7 +140,7 @@ the clock as 1926, so make sees files from the future and reruns it
 forever. Compile by hand:
 
 ```sh
-gcc -O -I/usr/include/ncurses -o gork main.c relay.c tui.c mcp.c \
+gcc -O -DGORK_TUI -DGORK_MCP -I/usr/include/ncurses -o gork main.c relay.c tui.c mcp.c \
     cJSON/cJSON.c -lncurses -lm
 ```
 
@@ -158,7 +171,7 @@ compiler a directory where `curses.h` is the ncurses header:
 
 ```sh
 mkdir inc && ln -s /usr/include/ncurses.h inc/curses.h
-gcc -O -Iinc -o gork main.c relay.c tui.c mcp.c cJSON/cJSON.c \
+gcc -O -DGORK_TUI -DGORK_MCP -Iinc -o gork main.c relay.c tui.c mcp.c cJSON/cJSON.c \
     -lncurses -lmytinfo -lm
 ```
 
@@ -190,7 +203,7 @@ make && make install
 `/bin/sh` cannot run gork's `configure`, so compile by hand:
 
 ```sh
-gcc -O -I/usr/local/include -o gork main.c relay.c tui.c mcp.c \
+gcc -O -DGORK_TUI -DGORK_MCP -I/usr/local/include -o gork main.c relay.c tui.c mcp.c \
     cJSON/cJSON.c -L/usr/local/lib -lncurses -lm
 ```
 
@@ -215,7 +228,7 @@ standard advice, not an error.
 is already ncurses:
 
 ```sh
-gcc -O -o gork main.c relay.c tui.c mcp.c cJSON/cJSON.c \
+gcc -O -DGORK_TUI -DGORK_MCP -o gork main.c relay.c tui.c mcp.c cJSON/cJSON.c \
     -lcurses -ltermlib -lm
 ```
 
@@ -318,7 +331,7 @@ command line tools and curses with the system. A git checkout also needs
 DVD, ncurses 5.4 with the system) builds without `configure`:
 
 ```sh
-cc -O2 -o gork main.c relay.c tui.c mcp.c cJSON/cJSON.c -lncurses -lm
+cc -O2 -DGORK_TUI -DGORK_MCP -o gork main.c relay.c tui.c mcp.c cJSON/cJSON.c -lncurses -lm
 ```
 
 Batch mode, the TUI (over ssh) and MCP on stdio and over HTTP work,

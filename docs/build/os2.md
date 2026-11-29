@@ -26,7 +26,7 @@ ar rc pdcurses.a *.o
 Then gork, with PDCurses in `C:\PDCURSES`:
 
 ```bat
-gcc -O -Ic:/pdcurses -o gork.exe main.c relay.c tui.c mcp.c cJSON/cJSON.c c:/pdcurses/os2/pdcurses.a -lsocket
+gcc -O -DGORK_TUI -DGORK_MCP -Ic:/pdcurses -o gork.exe main.c relay.c tui.c mcp.c cJSON/cJSON.c c:/pdcurses/os2/pdcurses.a -lsocket
 ```
 
 The configuration is `%HOME%/.gork.conf`, and the trust prompt and skills

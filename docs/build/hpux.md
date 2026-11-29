@@ -27,7 +27,7 @@ HP's assembler accepts:
 G=$HOME/cross/bin/hppa1.1-hp-hpux11.11-gcc
 I=$HOME/cross/lib/gcc/hppa1.1-hp-hpux11.11/12.4.0/include
 for f in main relay tui mcp cJSON/cJSON; do
-    $G -O2 -mno-gas -std=gnu89 -nostdinc -isystem $I \
+    $G -O2 -DGORK_TUI -DGORK_MCP -mno-gas -std=gnu89 -nostdinc -isystem $I \
        -isystem sysroot/usr/include -I. -S $f.c -o $(basename $f).s
 done
 ```

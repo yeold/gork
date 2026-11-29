@@ -1,3 +1,9 @@
 #!/usr/bin/make -f
 %:
 	dh $@
+
+# The TUI, MCP and ACP are opt-in in configure.ac: a plain dh_auto_configure
+# builds the batch-only binary, which says "this build has no TUI" and is not
+# the package.  (A2A is source-only; see docs/BUILD.md.)
+override_dh_auto_configure:
+	dh_auto_configure -- --enable-tui --enable-mcp --enable-acp --enable-a2a

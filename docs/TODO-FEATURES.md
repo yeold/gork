@@ -84,9 +84,10 @@ request → cancel; `docs/MAINTAINING.md` and the README get their rows with it.
 `tasks/pushNotificationConfig/set` and `.../get` with an HTTP listener and
 JSON-RPC dispatch. `--a2a PORT` flag in `main()`/`Makefile.am`, Agent Card
 version injection, bearer token auth from config (`a2a_token`),
-`testing/fakea2a.py` for CI (nine checks, including the event stream and the
-webhook), confinement rule (`cwd`/`allow` required), `--a2a-trust` mode for
-auto-approval.
+`testing/fakea2a.py` for CI (ten checks, including the event stream, the
+webhook, and a write declined without `--trust`), confinement to the working
+directory and `allow` as in batch mode, and `--a2a --trust` to approve the
+tool calls that would otherwise ask.
 
 `message/stream` answers as Server-Sent Events: `working`, then `completed`
 with the artifact, then `[DONE]`. The run itself is synchronous — the relay
@@ -121,8 +122,8 @@ parts — `file` parts arrive as a path the model is told to `read_file`, and
 groups tasks onto one gork conversation, and `artifacts` carry the final answer as
 a single text part. `input-required` is the shape a `tui_confirm()` approval would
 take without a terminal, so it is either `input-required` with a follow-up message,
-or (lazier, and better for a headless server) a `--a2a-trust` mode that approves
-writes and commands the way a trusted directory does.
+or (lazier, and better for a headless server) a `--a2a --trust` mode that approves
+the writes and MCP calls that would otherwise ask.
 
 Effort: the expensive one, because **gork has no listener anywhere today**:
 `relay.c` only connects out. It needs `socket`/`bind`/`listen`/`accept`, an

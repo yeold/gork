@@ -109,9 +109,9 @@ for t in $TARGETS; do
     b=$WORK/$t
     mkdir -p "$b"
     clang --target=$triple --sysroot="$WORK/sys/$t" -fuse-ld=lld -static \
-        -std=gnu89 -O2 $extra $link -DGORK_UNICODE -DGORK_NO_ACP \
+        -std=gnu89 -O2 $extra $link -DGORK_UNICODE -DGORK_NO_ACP -DGORK_A2A \
         -DVERSION="\"$gver\"" -o "$b/gork" \
-        main.c relay.c tui.c mcp.c cJSON/cJSON.c $libs -lm $rt \
+        main.c relay.c tui.c mcp.c a2a.c cJSON/cJSON.c $libs -lm $rt \
         2>"$b/build.log" || { cat "$b/build.log"; exit 1; }
     llvm-strip "$b/gork" 2>/dev/null || strip "$b/gork" 2>/dev/null || true
     # the fake API for testing/bsdtest.py, not packed
