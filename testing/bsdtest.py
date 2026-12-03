@@ -291,6 +291,26 @@ class Console:
             self.p.stdin.flush()
             time.sleep(0.01)
 
+    def settle(self, quiet=1.5, limit=60):
+        """Read until the console has been quiet, and forget what it said.
+
+        The shell prints its "@@" prompt before the line it reads, and the
+        console echoes that line after it: an expect() for "@@" sent without
+        a settle() matches the prompt at the head of the echo, i.e. before
+        the command has run.  Draining and clearing makes the next "@@" the
+        one the shell prints when it is done."""
+        end = time.time() + limit
+        while time.time() < end:
+            r, _, _ = select.select([self.p.stdout], [], [], quiet)
+            if not r:
+                break
+            d = os.read(self.p.stdout.fileno(), 65536)
+            if not d:
+                break
+            self.log.write(d)
+            self.log.flush()
+        self.buf = b""
+
 
 def main():
     if len(sys.argv) < 4:
@@ -338,13 +358,15 @@ def main():
         # answers "this build has no TUI" instead, which fails the test.
         tui = b"skip"
         if r == b"vmcheck=0":
+            c.settle()
             c.send("umask 077; mkdir -p /tmp/h; "
                    "echo 'relay = 10.0.2.2:9' > /tmp/h/.gork.conf; "
                    "echo 'api_key = dummy' >> /tmp/h/.gork.conf; "
-                   "chmod 600 /tmp/h/.gork.conf; "
-                   "TERM=vt100; HOME=/tmp/h; export TERM HOME; cd /tmp\r")
+                   "chmod 600 /tmp/h/.gork.conf\r")
             c.expect(b"@@ ", timeout=120)
-            c.send("/tmp/gork\r")
+            c.settle()
+            # env(1) so the line means the same in sh and in csh
+            c.send("cd /tmp; env HOME=/tmp/h TERM=vt100 /tmp/gork\r")
             if c.expect(b"Trust this directory?", b"this build has no TUI",
                         b"gork: ", b"@@ ", timeout=120) == b"Trust this directory?":
                 c.send("y\r")
@@ -368,6 +390,8 @@ def main():
         print("ok: the TUI starts on the console and quits")
     elif r == b"vmcheck=0":
         print("FAIL: the TUI did not start (no trust question or no hint line)")
+        for line in out.replace("\r", "").splitlines()[-40:]:
+            print("   | " + line)
     if r != b"vmcheck=0" or tui == b"no":
         print("bsdtest: console log in " + log.name)
         sys.exit(1)
