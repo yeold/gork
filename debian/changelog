@@ -1,3 +1,19 @@
+gork (1.7.2) unstable; urgency=medium
+
+  * Fixed: the 1.7.1 FreeBSD, NetBSD and OpenBSD packages shipped without the
+    TUI.  `bsdbuild.sh` linked `tui.c` and curses but never passed
+    `-DGORK_TUI`, so the packages answered "this build has no TUI" when
+    started without a task on the command line.  The script passes the define
+    now and greps the linked binary for that message, refusing to pack it, as
+    `cygpack.sh` already does; `testing/bsdtest.py` starts the TUI on each
+    VM's serial console (the trust question, the hint line, `/quit`) and fails
+    a batch-only build instead of passing it.
+  * Documentation: every `./configure` recipe in the README and `docs/BUILD.md`
+    carries the opt-in flags, and the `--without-*` wording left over from
+    before 1.7 is gone.
+
+ -- Yeold <isac.selea@gmail.com>  Thu, 03 Dec 2026 07:32:13 +0100
+
 gork (1.7.1) unstable; urgency=medium
 
   * Fixed: `--a2a --trust` did nothing.  An A2A task approved every tool call

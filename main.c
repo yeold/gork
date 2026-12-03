@@ -177,7 +177,7 @@ char *os2_realpath(const char *path, char *out)
 #define VERSION GORK_VERSION
 #endif
 #ifndef VERSION
-#define VERSION "1.7.1"
+#define VERSION "1.7.2"
 #endif
 
 const char *VERSION_STR = VERSION;
