@@ -34,7 +34,7 @@ Install `clang` and `binutils` from the 3.3.0 package set (`pkgin`, or
 system is too small), then build from the tarball:
 
 ```sh
-./configure CC=clang
+./configure CC=clang --enable-tui --enable-mcp
 make
 ```
 

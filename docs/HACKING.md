@@ -105,8 +105,8 @@ asserts the wire shape: headers, tool declaration, the verbatim assistant
 echo, and one correctly-matched `tool_result` in a single user turn. This is
 the check that fails if the loop breaks. With `GORK_RELAY` naming a
 [gork-relay](https://github.com/yeold/gork-relay) binary, every fake API
-sits behind it. A build made `--disable-tui` or `--disable-mcp` skips the
-checks it cannot run, and says so.
+sits behind it. A build made without `--enable-tui` or `--enable-mcp` skips
+the checks it cannot run, and says so.
 
 A build `--with-openssl` also has `testing/tlstest.py` (TLS of its own,
 with the certificate checked, against a fake API on TLS; needs the
@@ -191,7 +191,9 @@ packages on Linux with clang, against sysroots unpacked from each
 release's base sets, and the fake API beside each. `testing/bsdtest.py
 TARGET PACKAGE FAKEAPI` boots the release's own VM image in QEMU
 (OpenBSD's is installed once, unattended, from its install image), puts
-the package on a CD and runs `vmcheck.sh` there on the serial console.
+the package on a CD, runs `vmcheck.sh` there on the serial console and
+then starts the TUI on that console: the trust question, the hint line,
+and `/quit` back to the shell.
 The disks are kept in `$GORK_VM` as compressed qcow2 and the downloads
 dropped, as `bsdbuild.sh` drops the sets once unpacked; everything is
 checksum-pinned.
@@ -200,8 +202,10 @@ Every hand-written build script names the feature defines itself, since it
 does not use `configure`: `-DGORK_TUI` for a build with the TUI,
 `-DGORK_NO_MCP` for one whose link line has no `mcp.c`, and so on. A script
 that passes only `-DGORK_VERSION` still builds, silently, the batch-only
-variant. `configure` builds are opt-in the other way round:
+variant, which is why `bsdbuild.sh` and `cygpack.sh` now grep the built
+binary for `this build has no TUI` and refuse to pack it. `configure` builds are opt-in the other way round:
 `--enable-tui --enable-mcp --enable-acp` (`--enable-a2a` for the server). The
 `.deb`, the `.rpm`, the Linux binaries, and the macOS and Cygwin packages pass
-all four; the BSD packages pass MCP and A2A but deliberately not ACP; the
-builds without `fork` pass `-DGORK_NO_MCP`/`-DGORK_NO_ACP` or link neither.
+all four; the BSD packages pass the TUI, MCP and A2A but deliberately not ACP;
+the builds without `fork` pass `-DGORK_NO_MCP`/`-DGORK_NO_ACP` or link
+neither.

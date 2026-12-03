@@ -5,7 +5,7 @@ checked by `testing/fakeacp.py`; A2A is implemented (2026-11-26) and
 checked by `testing/fakea2a.py`; MCP improvements done for 1.7.
 
 All items previously listed here (`--with-max-file-size`, `--enable-unicode` with
-autodetection and ASCII fallback, `--without-tui`, `--without-mcp`, session
+autodetection and ASCII fallback, `--enable-tui`, `--enable-mcp`, session
 save/resume via `/save` and `/load`, and showing the target path and file name on
 file operations) have been implemented.
 

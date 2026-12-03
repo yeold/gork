@@ -85,7 +85,7 @@ Cross-compiling works the usual autoconf way, given a cross compiler and
 the target's curses library and headers:
 
 ```sh
-./configure --host=s390x-linux-gnu
+./configure --host=s390x-linux-gnu --enable-tui --enable-mcp --enable-acp
 make
 ```
 
@@ -119,10 +119,10 @@ and automake are new enough. Without the `ncurses-devel` package, see
 [No curses headers](#no-curses-headers).
 
 **Debian 1.3, 2.1, 2.2** (gcc 2.7.2 to 2.95, libc 5.4 to glibc 2.1). From
-the tarball, with no flags:
+the tarball:
 
 ```sh
-./configure
+./configure --enable-tui --enable-mcp --enable-acp
 make
 ```
 
@@ -130,7 +130,8 @@ make
 `/usr/include` is BSD curses, so point at the ncurses one:
 
 ```sh
-./configure CPPFLAGS=-I/usr/include/ncurses
+./configure --enable-tui --enable-mcp --enable-acp \
+    CPPFLAGS=-I/usr/include/ncurses
 make
 ```
 
@@ -158,7 +159,7 @@ same script makes the NetBSD and OpenBSD ones below.
 tarball build:
 
 ```sh
-./configure
+./configure --enable-tui --enable-mcp --enable-acp
 make
 ```
 
@@ -187,7 +188,7 @@ system curses and make (11.0 also passes the whole test suite):
 
 ```sh
 autoreconf -i
-./configure
+./configure --enable-tui --enable-mcp --enable-acp
 make
 ```
 
@@ -217,7 +218,7 @@ only; on another release, build from the tarball.
 **OpenBSD 7.9** (clang 19). From the tarball, with the base system only:
 
 ```sh
-./configure
+./configure --enable-tui --enable-mcp --enable-acp
 make
 ```
 
@@ -240,7 +241,8 @@ include directories:
 
 ```sh
 pkg install ncurses
-./configure CPPFLAGS="-I/usr/local/include -I/usr/local/include/ncurses" \
+./configure --enable-tui --enable-mcp --enable-acp \
+    CPPFLAGS="-I/usr/local/include -I/usr/local/include/ncurses" \
     LDFLAGS=-L/usr/local/lib
 make
 ```
@@ -258,7 +260,7 @@ these packages from the install DVD: `SUNWgcc`, `SUNWgccruntime`,
 
 ```sh
 PATH=/usr/sfw/bin:/usr/ccs/bin:$PATH; export PATH
-./configure
+./configure --enable-tui --enable-mcp --enable-acp
 make
 ```
 
@@ -268,7 +270,7 @@ installing into `/usr/local`):
 
 ```sh
 PATH=/usr/local/bin:/usr/ccs/bin:$PATH; export PATH
-./configure
+./configure --enable-tui --enable-mcp --enable-acp
 make
 ```
 
@@ -281,14 +283,15 @@ Solaris 2.4 is untested.
 ```sh
 pkg install developer/gcc14 system/header developer/object-file \
     developer/linker
-./configure
+./configure --enable-tui --enable-mcp --enable-acp
 make
 ```
 
 That uses the System V curses. To use ncurses instead:
 
 ```sh
-./configure CPPFLAGS=-I/usr/include/ncurses
+./configure --enable-tui --enable-mcp --enable-acp \
+    CPPFLAGS=-I/usr/include/ncurses
 ```
 
 **OpenSolaris build 134.** Same, with the packages of its day:
@@ -296,7 +299,7 @@ That uses the System V curses. To use ncurses instead:
 ```sh
 pkg install developer/gcc-3 system/header developer/object-file \
     developer/linker
-./configure
+./configure --enable-tui --enable-mcp --enable-acp
 make
 ```
 
@@ -388,5 +391,6 @@ Then build gork as usual: `configure` picks up `~/local` by itself when the
 system has no `curses.h`. Anywhere else, point it there by hand:
 
 ```sh
-./configure CPPFLAGS=-I/path/include LDFLAGS=-L/path/lib
+./configure --enable-tui --enable-mcp --enable-acp \
+    CPPFLAGS=-I/path/include LDFLAGS=-L/path/lib
 ```

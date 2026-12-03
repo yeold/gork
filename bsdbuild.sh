@@ -109,10 +109,16 @@ for t in $TARGETS; do
     b=$WORK/$t
     mkdir -p "$b"
     clang --target=$triple --sysroot="$WORK/sys/$t" -fuse-ld=lld -static \
-        -std=gnu89 -O2 $extra $link -DGORK_UNICODE -DGORK_NO_ACP -DGORK_A2A \
+        -std=gnu89 -O2 $extra $link -DGORK_UNICODE -DGORK_TUI -DGORK_NO_ACP -DGORK_A2A \
         -DVERSION="\"$gver\"" -o "$b/gork" \
         main.c relay.c tui.c mcp.c a2a.c cJSON/cJSON.c $libs -lm $rt \
         2>"$b/build.log" || { cat "$b/build.log"; exit 1; }
+    # A missing -DGORK_TUI still builds, silently: linking tui.c and -lcurses
+    # is not the same as enabling the TUI in main.c.  Refuse the package.
+    if grep -aq 'this build has no TUI' "$b/gork"; then
+        echo "bsdbuild.sh: $t/gork has no TUI (built without -DGORK_TUI)" >&2
+        exit 1
+    fi
     llvm-strip "$b/gork" 2>/dev/null || strip "$b/gork" 2>/dev/null || true
     # the fake API for testing/bsdtest.py, not packed
     clang --target=$triple --sysroot="$WORK/sys/$t" -fuse-ld=lld -static \

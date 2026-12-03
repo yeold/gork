@@ -21,7 +21,7 @@ commands still work.
 
 | System | Package, or how to build it | `DEVICE` |
 |---|---|---|
-| Unix | `./configure --with-serial && make`. Needs `termios.h`; cannot be combined with `--with-openssl` (the relay does the TLS) | `/dev/ttyS0`, `/dev/ttyUSB0`, ... |
+| Unix | `./configure --with-serial --enable-tui --enable-mcp && make`. Needs `termios.h`; cannot be combined with `--with-openssl` (the relay does the TLS) | `/dev/ttyS0`, `/dev/ttyUSB0`, ... |
 | DOS, 32-bit | `gork-<version>-dos-nonet.zip`, or `make -f Makefile.dj gork-nonet.exe` | `COM1` to `COM4` |
 | DOS, 16-bit | `gork-<version>-dos16-nonet.zip` (`dos16build.sh`) | `COM1` to `COM4` |
 | Windows 95, NT 3.1 and later | `gork-<version>-win32-legacy-nonet.zip`, or `make -f Makefile.w32 gork-nonet.exe gorknt3-nonet.exe` | `COM1`, `COM2`, ... |

@@ -185,11 +185,11 @@ the relay terminates TLS on its behalf.
 a host and network you trust; it is the security boundary this design trades
 away. That is the deal gork makes to run at all on hardware this old.
 
-Where OpenSSL does work, a build made `./configure --with-openssl` does
-TLS itself, and needs no relay: leave `relay` out and it connects to
-`host`, port 443, checking the certificate against the system's trusted
-ones (or `SSL_CERT_FILE`). An `https://` MCP server is reached the same
-way. For a server with a self-signed certificate, `ca_file` names that
+Where OpenSSL does work, a build made `./configure --with-openssl` (with the
+`--enable-*` flags you want) does TLS itself, and needs no relay: leave
+`relay` out and it connects to `host`, port 443, checking the certificate
+against the system's trusted ones (or `SSL_CERT_FILE`). An `https://` MCP
+server is reached the same way. For a server with a self-signed certificate, `ca_file` names that
 certificate (PEM) and gork trusts it too; `tls_verify = no` takes any
 certificate unchecked, which lets anyone in between read the API key.
 
@@ -225,7 +225,8 @@ without ACP does not take `--acp`.
 Produces `./gork`; `make install` puts it in `/usr/local/bin` (change with
 `./configure --prefix=...`). cJSON is vendored in [cJSON/](cJSON/); the only
 link dependencies are curses and `-lm`. On a UTF-8 terminal, configure with
-`./configure LIBS=-lncursesw` so non-ASCII text renders.
+`./configure --enable-tui --enable-mcp --enable-acp LIBS=-lncursesw` so
+non-ASCII text renders.
 
 [docs/BUILD.md](docs/BUILD.md) has the instructions for each operating
 system: packages to install, flags, the one-line compiler command for
@@ -349,8 +350,8 @@ is the directory the file tools are confined to, so the editor decides what
 gork may touch, and `allow always` there is remembered exactly as the TUI's
 `a` is. A `session/cancel` from the client stops the reply in flight.
 
-Not in the DOS, Windows or firmware builds: those have no `fork`, and ACP
-needs one. The checks are `testing/fakeacp.py`.
+Not in the DOS, native-Windows or firmware builds: those have no `fork`, and
+ACP needs one. The checks are `testing/fakeacp.py`.
 
 <a id="a2a"></a>
 ### Remote agents: the Agent2Agent protocol
@@ -470,8 +471,8 @@ Unix builds have no SPX.
 <a id="serial"></a>
 ### Without any network: a serial line
 
-A Unix build made `./configure --with-serial`, and the `-nonet` DOS,
-Windows and UEFI packages, send everything over a serial port to a
+A Unix build made `./configure --with-serial --enable-tui --enable-mcp`,
+and the `-nonet` DOS, Windows and UEFI packages, send everything over a
 `gork-relay -S` at the other end of a null-modem cable:
 
 ```ini

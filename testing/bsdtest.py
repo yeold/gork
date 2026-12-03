@@ -332,6 +332,29 @@ def main():
         c.expect(b"@@ ", timeout=120)
         c.send("sh /tmp/vmcheck.sh /tmp/gork /tmp/fakeapi /tmp/mcp.sh; echo vmcheck=$?\r")
         r = c.expect(b"vmcheck=0", b"vmcheck=1", b"vmcheck=2", timeout=900)
+        # The console is a tty, so the TUI can be started on it: gork with
+        # no task asks the trust question before curses, then draws its
+        # hint line, and /quit returns to the shell.  A batch-only build
+        # answers "this build has no TUI" instead, which fails the test.
+        tui = b"skip"
+        if r == b"vmcheck=0":
+            c.send("umask 077; mkdir -p /tmp/h; "
+                   "echo 'relay = 10.0.2.2:9' > /tmp/h/.gork.conf; "
+                   "echo 'api_key = dummy' >> /tmp/h/.gork.conf; "
+                   "chmod 600 /tmp/h/.gork.conf; "
+                   "TERM=vt100; HOME=/tmp/h; export TERM HOME; cd /tmp\r")
+            c.expect(b"@@ ", timeout=120)
+            c.send("/tmp/gork\r")
+            if c.expect(b"Trust this directory?", b"this build has no TUI",
+                        b"gork: ", b"@@ ", timeout=120) == b"Trust this directory?":
+                c.send("y\r")
+                tui = b"ok" if c.expect(b"Enter send", b"gork: ", b"@@ ",
+                                        timeout=120) == b"Enter send" else b"no"
+                if tui == b"ok":
+                    c.send("/quit\r")
+                    c.expect(b"@@ ", timeout=120)
+            else:
+                tui = b"no"
         c.send(OFF[osname] + "\r")
         time.sleep(10)
     finally:
@@ -341,7 +364,11 @@ def main():
     for line in out.replace("\r", "").splitlines():
         if line.startswith(("ok:", "FAIL:", "all checks passed")) or "check(s) failed" in line:
             print(line)
-    if r != b"vmcheck=0":
+    if tui == b"ok":
+        print("ok: the TUI starts on the console and quits")
+    elif r == b"vmcheck=0":
+        print("FAIL: the TUI did not start (no trust question or no hint line)")
+    if r != b"vmcheck=0" or tui == b"no":
         print("bsdtest: console log in " + log.name)
         sys.exit(1)
     shutil.rmtree(w)
