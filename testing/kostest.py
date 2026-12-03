@@ -451,9 +451,12 @@ def check_resolver(kex, iso, work):
         f.write(BASE_AUTORUN + '/hd0/1/GORK  ""  1200\n')
     mtools(auto, "::/SETTINGS/AUTORUN.DAT", img=ramdisk)
 
-    # 130 s: gork starts 12 s in (the DHCP wait) and the keys are retyped
-    # until they land.
-    run_guest(ramdisk, disk, lambda: False, seconds=130, keys="hi\n",
+    # 200 s: gork starts 12 s in (the DHCP wait) and the keys are retyped
+    # until they land.  On a loaded agent (six VMs and a few containers
+    # sharing it) a boot that would take 20 s idle can take a minute and a
+    # half, and 130 s was short enough that both attempts came up empty and
+    # the branch failed with an empty capture.
+    run_guest(ramdisk, disk, lambda: False, seconds=200, keys="hi\n",
               key_at=60)
     cap = mtype(disk, "::/GORKCAP.TMP") or ""
     assert "cannot resolve" not in cap, \
