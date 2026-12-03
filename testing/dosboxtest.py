@@ -87,11 +87,16 @@ def check_8086(zip_path):
     """--version, and the TUI: the trust prompt, the line editor, a task
     that fails for want of a network, and /quit."""
     c = drive(zip_path)
+    # 480 s: an 8086 with cycles=max is the slowest guest here, and on a
+    # loaded agent (six BSD VMs and the grub branch sharing the host) the
+    # boot, the trust question and the autotyped line took longer than the
+    # 240 s every other dosbox() call allows.  It timed out at 240 on the
+    # v1.7.2 tag build while master #144, the same tree, passed.
     dosbox("8086", c, [
         "gork --version > V.TXT", "cd W",
         "autotype -w 4 -p 1 y enter i x home h end bspace enter"
         " slash q u i t enter",
-        "..\\gork", "echo done > ..\\DONE.TXT"])
+        "..\\gork", "echo done > ..\\DONE.TXT"], secs=480)
     v = read(c, "V.TXT")
     assert v is not None and v.startswith("gork "), v
     assert read(c, "DONE.TXT") is not None, "the TUI did not exit"
