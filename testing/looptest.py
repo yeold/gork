@@ -799,6 +799,66 @@ def check_mcp_http():
     print("ok: mcp over streamable HTTP")
 
 
+def check_mcp_client_features():
+    """A server may ask the client, not only the other way round: gork's
+    workspace comes back as resources and a resource reads with its real
+    contents, its skills as prompts whose text is SKILL.md, and
+    sampling/createMessage reaches the API and returns the reply."""
+    turns = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.0"
+
+        def do_POST(self):
+            turns.append(json.loads(self.rfile.read(int(self.headers["content-length"]))))
+            # the first turn is the server's sampling ask, the second the task
+            if len(turns) == 1:
+                reply(self, {"id": "s1", "stop_reason": "end_turn",
+                             "content": [{"type": "text", "text": "sampled reply"}]})
+            else:
+                reply(self, {"id": "m2", "stop_reason": "end_turn",
+                             "content": [{"type": "text", "text": "done"}]})
+
+        def log_message(self, *a):
+            pass
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp  = os.path.realpath(tmp)
+        home = os.path.join(tmp, "home")
+        work = os.path.join(tmp, "work")
+        os.makedirs(os.path.join(home, ".gork", "skills", "demo"))
+        os.makedirs(work)
+        with open(os.path.join(home, ".gork", "skills", "demo", "SKILL.md"), "w") as f:
+            f.write("---\nname: demo\ndescription: A demo skill.\n---\n"
+                    "# Demo\nDo the demo thing.\n")
+        with open(os.path.join(work, "notes.txt"), "w") as f:
+            f.write("hello from gork\n")
+        log = os.path.join(tmp, "fake.log")
+        with open(os.path.join(home, ".gork", "mcp.json"), "w") as f:
+            json.dump({"mcpServers": {"fake": {
+                "command": sys.executable, "args": [FAKEMCP],
+                "env": {"FAKEMCP_FEATURES": "1", "FAKEMCP_LOG": log}}}}, f)
+
+        srv = serve(H, 8089)
+        try:
+            proc = run_gork(8089, "go", cwd=work, HOME=home)
+        finally:
+            srv.shutdown()
+        notes = open(log).read() if os.path.exists(log) else ""
+
+    assert proc.returncode == 0, f"exit {proc.returncode}: {proc.stderr}"
+    assert "sampling sampled reply" in notes, (notes, proc.stderr)
+    assert "resources 1 first file://" in notes and "notes.txt" in notes, notes
+    assert "read hello from gork" in notes, notes
+    assert "prompts 3 skills 1" in notes, notes
+    assert "promptget" in notes and "Demo" in notes, notes
+    # the sampling turn went out as a request of its own, before the task
+    assert len(turns) == 2, len(turns)
+    assert "say hello" in json.dumps(turns[0]), turns[0]
+
+    print("ok: mcp client features: resources, prompts, sampling")
+
+
 # -------------------------------------------------------------- skills
 
 def check_skills():
@@ -2532,6 +2592,7 @@ run(check_list_dir)
 run(check_trust, "TUI")
 run(check_skills)
 run(check_mcp, "MCP")
+run(check_mcp_client_features, "MCP")
 run(check_mcp_http, "MCP")
 run(check_config)
 run(check_chunked)

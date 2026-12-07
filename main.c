@@ -928,6 +928,25 @@ static void scan_skills(const char *root)
     closedir(dp);
 }
 
+/* The skills, for mcp.c's prompts/list and prompts/get: it does not parse
+   the frontmatter, and the index is already here. */
+int gork_skill_count(void) { return nskills; }
+
+const char *gork_skill_name(int i)
+{
+    return (i >= 0 && i < nskills) ? skills[i].name : NULL;
+}
+
+const char *gork_skill_desc(int i)
+{
+    return (i >= 0 && i < nskills) ? skills[i].desc : NULL;
+}
+
+const char *gork_skill_dir(int i)
+{
+    return (i >= 0 && i < nskills) ? skills[i].dir : NULL;
+}
+
 /* Tell the model where else its file tools reach, or it will never try. */
 static int add_allow_note(struct buf *b)
 {
@@ -1602,6 +1621,78 @@ static char *tool_skill(cJSON *input, int *is_err)
     return b.p;
 }
 
+/* ------------------------------------------------------------------ mcp
+   Client features mcp.c answers for a server that asks (see mcp.h). */
+
+/* The confinement root, absolute, as mcp.c's file resources are named. */
+const char *gork_mcp_root(void) { return work_root; }
+
+/* One resource per entry of the root, as MCP resource objects: the server
+   can see what is there and ask for one.  Directories are listed too; a
+   read of one fails, as it should.  Hidden entries are left out. */
+int gork_mcp_list(cJSON *resources)
+{
+    DIR           *dp;
+    struct dirent *e;
+    cJSON         *res;
+    char           uri[PATH_MAX + 512];
+    int            n = 0;
+
+    dp = opendir(work_root);
+    if (dp == NULL) return 0;
+    while ((e = readdir(dp)) != NULL && n < 200) {
+        if (e->d_name[0] == '.') continue;
+        if ((size_t) sprintf(uri, "file://%s/%s", work_root, e->d_name) >=
+            sizeof uri)
+            continue;
+        res = cJSON_CreateObject();
+        if (res == NULL) break;
+        cJSON_AddStringToObject(res, "uri", uri);
+        cJSON_AddStringToObject(res, "name", e->d_name);
+        cJSON_AddStringToObject(res, "mimeType", "text/plain");
+        cJSON_AddItemToArray(resources, res);
+        n++;
+    }
+    closedir(dp);
+    return n;
+}
+
+/* A file the server asked for, under the same confinement the file tools
+   use: no path outside the root, and no symlink leading out of it. */
+char *gork_mcp_read(const char *path, int *is_err)
+{
+    const char *why;
+    char        real[PATH_MAX];
+    FILE       *f;
+    struct buf  b;
+    int         rc;
+
+    *is_err = 1;
+    if ((why = confine(path, real, 0)) != NULL) {
+        fprintf(stderr, "gork: MCP resource %s: %s\n", path, why);
+        return NULL;
+    }
+    f = fopen(real, RB);
+    if (f == NULL) {
+        fprintf(stderr, "gork: MCP resource %s: %s\n", path, strerror(errno));
+        return NULL;
+    }
+    if (buf_init(&b) != 0) {
+        fclose(f);
+        return NULL;
+    }
+    rc = read_stream(f, &b, TOOL_READ_MAX);
+    fclose(f);
+    if (rc != 0) {
+        fprintf(stderr, "gork: MCP resource %s: %s\n", path,
+                rc < 0 ? "cannot read it" : "it is too large");
+        buf_free(&b);
+        return NULL;
+    }
+    *is_err = 0;
+    return b.p;
+}
+
 static const struct tool TOOLS[] = {
     { "list_dir",
       "List a directory: one entry per line, directories ending in '/', "
@@ -2206,6 +2297,21 @@ struct conn {
     long        ctx_window;             /* tokens */
     int         auto_compact;           /* percent of ctx_window, 0 = off */
 };
+
+/* The connection MCP servers belong to.  Answering sampling means calling
+   gork's model, and post() needs the connection to do it, so mcp.c asks
+   main.c and main.c keeps it here. */
+static const struct conn *mcp_conn;
+
+static void mcp_start_conn(const struct conn *c)
+{
+#ifdef GORK_NO_MCP
+    (void) c;
+#else
+    mcp_conn = c;
+    if (c->mcp_config != NULL) mcp_start(c->mcp_config);
+#endif
+}
 
 /* Tokens in the conversation as of the last reply: what that request sent
    plus what the model wrote back.  0 = not known yet. */
@@ -2996,6 +3102,87 @@ static cJSON *post(const struct conn *c, cJSON *messages)
     return root;
 }
 
+/* MCP sampling: a server asked gork's model for a completion.  The request
+   carries MCP SamplingMessages (role + one text content object); gork's own
+   request shape is the same, so they pass through, post() does the call,
+   and the reply's text blocks come back as MCP's result.  Streaming is off
+   for it: this text is the server's, not the user's. */
+static char *blocks_text(cJSON *content)
+{
+    cJSON      *block, *type, *text;
+    struct buf  b;
+
+    if (!cJSON_IsArray(content) || buf_init(&b) != 0) return NULL;
+    cJSON_ArrayForEach(block, content) {
+        type = cJSON_GetObjectItem(block, "type");
+        text = cJSON_GetObjectItem(block, "text");
+        if (!cJSON_IsString(type) || strcmp(type->valuestring, "text") != 0 ||
+            !cJSON_IsString(text))
+            continue;
+        if ((b.len > 0 && buf_add(&b, "\n", 1) != 0) ||
+            buf_add(&b, text->valuestring, strlen(text->valuestring)) != 0) {
+            buf_free(&b);
+            return NULL;
+        }
+    }
+    return b.p;
+}
+
+cJSON *gork_mcp_sample(const cJSON *params)
+{
+    cJSON       *in, *out, *m, *role, *content, *text, *root, *res, *r;
+    const char  *stop;
+    char        *said;
+    int          save;
+
+    if (mcp_conn == NULL) return NULL;
+    in = cJSON_GetObjectItem((cJSON *) params, "messages");
+    if (!cJSON_IsArray(in)) return NULL;
+
+    out = cJSON_CreateArray();
+    if (out == NULL) return NULL;
+    cJSON_ArrayForEach(m, in) {
+        role    = cJSON_GetObjectItem(m, "role");
+        content = cJSON_GetObjectItem(m, "content");
+        text    = content != NULL ? cJSON_GetObjectItem(content, "text") : NULL;
+        if (!cJSON_IsString(role) || !cJSON_IsString(text)) continue;
+        if (append_text_message(out, role->valuestring, text->valuestring) != 0) {
+            cJSON_Delete(out);
+            return NULL;
+        }
+    }
+    if (cJSON_GetArraySize(out) == 0) {
+        cJSON_Delete(out);
+        return NULL;
+    }
+
+    save = want_stream;
+    want_stream = 0;
+    root = post(mcp_conn, out);
+    want_stream = save;
+    cJSON_Delete(out);
+    if (root == NULL) return NULL;
+
+    said = blocks_text(cJSON_GetObjectItem(root, "content"));
+    r    = cJSON_GetObjectItem(root, "stop_reason");
+    stop = cJSON_IsString(r) ? r->valuestring : "end_turn";
+    cJSON_Delete(root);
+    if (said == NULL) return NULL;
+
+    res = cJSON_CreateObject();
+    if (res == NULL) { free(said); return NULL; }
+    content = cJSON_AddObjectToObject(res, "content");
+    cJSON_AddStringToObject(content, "type", "text");
+    cJSON_AddStringToObject(content, "text", said);
+    free(said);
+    cJSON_AddStringToObject(res, "role", "assistant");
+    cJSON_AddStringToObject(res, "model", "gork");
+    cJSON_AddStringToObject(res, "stopReason",
+                            strcmp(stop, "max_tokens") == 0 ? "maxTokens"
+                                                            : "endTurn");
+    return res;
+}
+
 static const char COMPACT_ASK[] =
     "Summarize this conversation so far, so the work can carry on from your "
     "summary alone: what the user asked for, decisions made, files read or "
@@ -3499,7 +3686,7 @@ static int interactive(const struct conn *c)
                 nskills == 1 ? "" : "s");
     /* After tui_init, so server problems show up in the chat. */
     if (c->mcp_config != NULL) {
-        mcp_start(c->mcp_config);
+        mcp_start_conn(c);
         if (mcp_tool_count() > 0)
             fprintf(stderr, "gork: %d MCP tools ready\n", mcp_tool_count());
     }
@@ -4013,13 +4200,13 @@ int main(int argc, char **argv)
             h.ctx_window = (int) c.ctx_window;
             h.version    = VERSION;
             report_overrides();
-            if (c.mcp_config != NULL) mcp_start(c.mcp_config);
+            if (c.mcp_config != NULL) mcp_start_conn(&c);
             done = acp_serve(&h) == 0;
         } else
 #ifdef GORK_A2A
         if (a2a_wanted) {
             report_overrides();
-            if (c.mcp_config != NULL) mcp_start(c.mcp_config);
+            if (c.mcp_config != NULL) mcp_start_conn(&c);
             /* The connection needs a proper relay for A2A tasks */
             if (c.relay_host[0] == '\0') {
                 fprintf(stderr, "gork: A2A requires a relay (set relay = host:port in config)\n");
@@ -4051,7 +4238,7 @@ int main(int argc, char **argv)
             return 1;
         }
         report_overrides();
-        if (c.mcp_config != NULL) mcp_start(c.mcp_config);
+        if (c.mcp_config != NULL) mcp_start_conn(&c);
         done = run_task(&c, messages) > 0;
         cJSON_Delete(messages);
 #ifdef _WIN32

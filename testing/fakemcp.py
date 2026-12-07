@@ -20,6 +20,7 @@ def note(text):
             f.write(text + "\n")
 
 slow = None
+FEATURES = bool(os.environ.get("FAKEMCP_FEATURES"))    # ask gork for its client features
 TOOLS = [
     {"name": "echo", "description": "Echo text back.",
      "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}},
@@ -41,6 +42,41 @@ PROMPTS = [
      "arguments": [{"name": "text", "description": "Text to summarize", "required": True}]},
 ]
 
+def one_line(text, n=200):
+    return " ".join(str(text).split())[:n]
+
+
+def note_answer(mid, msg):
+    """A server may ask the client for things too: gork's files as resources,
+    its skills as prompts, and its model through sampling.  Log what came
+    back, and follow up where the answer names something to ask for."""
+    if "error" in msg:
+        note("%s failed: %s" % (mid, one_line(msg["error"].get("message"))))
+        return
+    r = msg.get("result") or {}
+    if mid == "f1":
+        rs = r.get("resources") or []
+        note("resources %d first %s" % (len(rs), rs[0]["uri"] if rs else "none"))
+        if rs:
+            send({"jsonrpc": "2.0", "id": "f4", "method": "resources/read",
+                  "params": {"uri": rs[0]["uri"]}})
+    elif mid == "f2":
+        ps = r.get("prompts") or []
+        sk = [p["name"] for p in ps if p.get("name", "").startswith("gork.skill.")]
+        note("prompts %d skills %d" % (len(ps), len(sk)))
+        if sk:
+            send({"jsonrpc": "2.0", "id": "f5", "method": "prompts/get",
+                  "params": {"name": sk[0]}})
+    elif mid == "f3":
+        note("sampling %s" % one_line((r.get("content") or {}).get("text")))
+    elif mid == "f4":
+        cs = r.get("contents") or []
+        note("read %s" % one_line(cs[0].get("text") if cs else "none"))
+    elif mid == "f5":
+        ms = r.get("messages") or []
+        note("promptget %s" % one_line(ms[0]["content"]["text"] if ms else "none"))
+
+
 def handle(msg):
     """Act on one message; what to send back goes to `out`."""
     global slow
@@ -51,6 +87,7 @@ def handle(msg):
         return
     if method is None:
         note("answer %s" % mid)                     # our ping's answer
+        note_answer(mid, msg)
         return
     if method == "initialize":
         send({"jsonrpc": "2.0", "method": "notifications/message",
@@ -60,6 +97,13 @@ def handle(msg):
             "protocolVersion": msg["params"]["protocolVersion"],
             "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
             "serverInfo": {"name": "fakemcp", "version": "1"}}})
+        if FEATURES:
+            send({"jsonrpc": "2.0", "id": "f1", "method": "resources/list"})
+            send({"jsonrpc": "2.0", "id": "f2", "method": "prompts/list"})
+            send({"jsonrpc": "2.0", "id": "f3", "method": "sampling/createMessage",
+                  "params": {"messages": [{"role": "user", "content": {
+                                "type": "text", "text": "say hello"}}],
+                             "maxTokens": 16}})
     elif method == "tools/list":
         page = 1 if msg.get("params", {}).get("cursor") == "p2" else 0
         result = {"tools": [TOOLS[page]]}

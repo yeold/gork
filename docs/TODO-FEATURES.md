@@ -137,20 +137,36 @@ firmware, no serial. A card and a `message/send` round trip against
 `testing/fakea2a.py` (a client, per the spec's worked examples) are the check;
 `message/stream` (SSE) and push notifications are a second step and can wait.
 
-## Model Context Protocol (MCP): improvements for 1.7
+## Model Context Protocol (MCP): client features
 
-**Status 2026-11-26: done for 1.7.** MCP is implemented (`mcp.c`, `mcp.h`),
-stdio and streamable HTTP servers work. Implemented improvements:
+**Status 2026-12-07: implemented, with one caveat below.** MCP is implemented
+(`mcp.c`, `mcp.h`), stdio and streamable HTTP servers work, and the client
+answers the requests a server makes of it:
 
-- **MCP resources**: expose gork's file tools (`read_file`, `list_dir`) as MCP
-  resources so editors can browse the workspace through MCP
-- **MCP prompts**: expose `SKILL.md` skills as MCP prompt templates
-- **MCP sampling**: support the sampling protocol so gork can ask the editor's
-  model for completions (reverse of current flow)
-- **Auth improvements**: configurable auth per server (currently only bearer
-  token from config)
-- **Server management UI**: TUI commands to list/stop/restart MCP servers (`/mcp`)
-- **`testing/fakemcp.py` extensions**: test resources, prompts, sampling
+- **Resources**: `resources/list` returns one entry per file of gork's
+  working directory (`file://<absolute path>`, hidden entries left out), and
+  `resources/read` returns the file's real text. The read goes through
+  `confine()`, the same confinement the file tools use, so a server cannot
+  reach outside the workspace or through a symlink. The file work is main.c's
+  (`gork_mcp_list`, `gork_mcp_read`), because mcp.c does not own the root.
+- **Prompts**: `prompts/list` returns `gork.code_review`, `gork.summarize`
+  and one prompt per loaded skill, named `gork.skill.<name>`; `prompts/get`
+  answers the built-ins' instructions or reads the skill's `SKILL.md`.
+- **Sampling**: `sampling/createMessage` posts the server's messages through
+  gork's own model (`gork_mcp_sample` in main.c, on the connection MCP servers
+  were started for) and returns `{role, content, model, stopReason}`. It is a
+  real API call: a server can spend the user's tokens with it, and there is no
+  prompt to allow one call at a time.
 
-Effort: moderate. The MCP client framework is solid; these are feature additions
-using existing JSON-RPC and transport infrastructure.
+Caveat: MCP defines resources and prompts as *server* features -- the client
+calls `resources/list` on the server. It has no server-to-client
+`resources/list`/`prompts/list`, which is the direction gork answers. These
+handlers are therefore gork's extension, not spec conformance, and a server
+that wants gork's files works only because it asks backwards. `sampling` is
+the one client feature the spec defines. Consuming a server's own resources
+and prompts (client asks server) is still open; the fake server in
+`testing/fakemcp.py` implements both, and nothing in gork calls them.
+
+Tests: `testing/fakemcp.py` gained a `FAKEMCP_FEATURES` mode that makes the
+server ask gork for all three and log the answers, and
+`testing/looptest.py::check_mcp_client_features` runs it.

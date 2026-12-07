@@ -38,4 +38,29 @@ int   mcp_server_tool_count(int si);  /* tools from this server */
 int   mcp_restart_server(int si);     /* stop and restart one server */
 int   mcp_restart_all(void);          /* stop and restart all from config */
 
+/* Client features a server may ask gork for.  main.c supplies them: it owns
+   the model, the confinement root and the loaded skills.  None of them is
+   for use when GORK_NO_MCP is set. */
+
+/* Append the files of the confinement root to `resources` (MCP's resource
+   objects).  Returns how many were added. */
+int          gork_mcp_list(cJSON *resources);
+
+/* The confinement root, absolute. */
+const char  *gork_mcp_root(void);
+
+/* Read one file under the confinement root: malloc'd text, NULL with
+   *is_err set when it cannot be read. */
+char        *gork_mcp_read(const char *path, int *is_err);
+
+/* sampling/createMessage: run the server's messages through gork's model and
+   return MCP's result object ({role, content, model, stopReason}). */
+cJSON       *gork_mcp_sample(const cJSON *params);
+
+/* The skills, for prompts/list and prompts/get. */
+int          gork_skill_count(void);
+const char  *gork_skill_name(int i);
+const char  *gork_skill_desc(int i);
+const char  *gork_skill_dir(int i);
+
 #endif /* GORK_MCP_H */

@@ -113,7 +113,7 @@ seven days old once more, on its own: stop such a build before its
 
 | Suite | What it runs |
 |---|---|
-| `python3 testing/looptest.py ./gork` | The Unix build against fake APIs: 33 checks; those of the TUI or MCP are skipped when the build has none |
+| `python3 testing/looptest.py ./gork` | The Unix build against fake APIs: 34 checks; those of the TUI or MCP are skipped when the build has none |
 | `python3 testing/fakeacp.py ./gork` | The `--acp` front end, driven as an editor would: initialize, session/new, a prompt, a tool call approved and one refused, a cancel in the middle of a reply, exit; eight checks |
 | `python3 testing/fakea2a.py ./gork` | The `--a2a` server, driven as an A2A client would: the agent card, `message/send` and `tasks/get`, a write declined without `--trust` and approved with it, the `message/stream` SSE events, a push-notification webhook (URL and secret), `tasks/cancel` and bearer auth; ten checks |
 | `python3 testing/tlstest.py ./gork` | A build `--with-openssl`: TLS straight to a fake API, the certificate checked; three checks |

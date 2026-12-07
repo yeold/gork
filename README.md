@@ -637,15 +637,19 @@ TLS: an `https://` server is reached through a relay that has, named by
 "token": "..." }` is shorthand for the `Authorization: Bearer` one. Both apply
 to HTTP servers only.
 
-Tools are the only thing gork asks a server for and offers the model. The
-client also declares the `resources`, `prompts` and `sampling` capabilities in
-`initialize` and answers those requests when a server makes them, but the
-handlers are placeholders: `resources/list` offers one `file:///workspace`
-entry and `resources/read` answers `[resource content not implemented]`,
-`prompts/list` returns two built-in prompts (`gork.code_review` and
-`gork.summarize`), and `sampling/createMessage` returns a fixed reply instead
-of calling the model. Non-text tool output (images, audio) is replaced by a
-note.
+Tools are the only thing gork asks a server for. The client also declares the
+`resources`, `prompts` and `sampling` capabilities in `initialize`, and answers
+those requests when a server makes one. MCP defines resources and prompts as
+*server* features -- a client asks for them; nothing in the spec has a server
+ask a client -- so what gork answers here is its own extension, from what it
+already holds: `resources/list` is the entries of the working directory,
+`resources/read` returns one of them through the same confinement the file
+tools use, `prompts/list` is the two built-ins (`gork.code_review` and
+`gork.summarize`) plus every skill as `gork.skill.<name>`, whose text is that
+skill's `SKILL.md`, and `sampling/createMessage` -- the one direction the spec
+does define -- runs the server's messages through gork's own model and returns
+the reply, which is a real API call at the user's expense. Non-text tool
+output (images, audio) is replaced by a note.
 
 ### Tools
 
@@ -697,9 +701,11 @@ interrupt it too.
   ask unless the server was started with `--a2a --trust`; there is no
   `input-required` round trip for a client to answer one, so the choice is per
   server, not per call.
-- **The MCP `resources`, `prompts` and `sampling` handlers are placeholders**
-  (see [MCP servers](#mcp-servers)): the capabilities are declared and the
-  requests answered, but nothing is really read, prompted or sampled yet.
+- **MCP resources and prompts run backwards from the spec.** MCP has no
+  server-to-client `resources/list` or `prompts/list`; gork answers them anyway
+  (see [MCP servers](#mcp-servers)), and a server that asks gets gork's files
+  and skills rather than its own. `sampling/createMessage` is the legitimate
+  one, and it costs a real API call.
 - **The TUI is only partly covered by the test suites.** They drive the
   trust prompt, approvals, Esc, a pasted block, the reply arriving as it
   streams, `/effort`, `/save`, `/load`, `/resume`, `/compact`, `/new` and
