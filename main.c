@@ -1789,7 +1789,7 @@ static int approved(const char *call_id, const char *name, int ask,
 #else
     (void) call_id;             /* no editor, so no card to name */
 #endif
-#ifdef GORK_A2A
+#if defined(GORK_A2A) && !defined(GORK_NO_FORK)
     /* A2A has no approval channel: a task's tool call that would ask is
        declined, unless the server was started with --a2a --trust.  Reads
        never ask, so they run either way. */
@@ -3699,7 +3699,7 @@ int main(int argc, char **argv)
     else
 #endif
     if (argc == 3 && strcmp(argv[1], "--a2a") == 0) {
-#ifdef GORK_A2A
+#if defined(GORK_A2A) && !defined(GORK_NO_FORK)
         a2a_wanted = 1;
         a2a_port = atoi(argv[2]);
         if (a2a_port <= 0) a2a_port = 8445;
@@ -3708,7 +3708,7 @@ int main(int argc, char **argv)
         return 2;
 #endif
     } else if (argc == 4 && strcmp(argv[1], "--a2a") == 0 && strcmp(argv[2], "--trust") == 0) {
-#ifdef GORK_A2A
+#if defined(GORK_A2A) && !defined(GORK_NO_FORK)
         a2a_wanted = 1;
         a2a_trust = 1;
         a2a_port = atoi(argv[3]);

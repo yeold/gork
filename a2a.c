@@ -14,6 +14,12 @@
  *
  * Not for GORK_NO_FORK, GORK_BARE, --with-serial, firmware builds.
  */
+#include <stddef.h>            /* size_t, for port.h's declarations */
+#include "port.h"               /* must come first: on Windows it is port.h,
+                                   not the command line, that defines
+                                   GORK_NO_FORK, and the guard below has to
+                                   see it before it decides anything */
+
 #ifndef GORK_NO_FORK
 #ifdef GORK_A2A
 
@@ -30,7 +36,6 @@
 #include <arpa/inet.h>
 #include <time.h>
 
-#include "port.h"
 #include "a2a.h"
 #include "relay.h"              /* struct buf */
 #include "cJSON/cJSON.h"
@@ -93,23 +98,12 @@ static int             task_count;
 
 static char *a2a_strdup(const char *s)
 {
+    char *d;
+
     if (s == NULL) return NULL;
-    char *d = malloc(strlen(s) + 1);
+    d = malloc(strlen(s) + 1);
     if (d) strcpy(d, s);
     return d;
-}
-
-static void a2a_task_free(struct a2a_task *t)
-{
-    if (t == NULL) return;
-    free(t->id);
-    free(t->context_id);
-    free(t->status);
-    if (t->messages) cJSON_Delete(t->messages);
-    free(t->artifact_text);
-    free(t->push_url);
-    free(t->push_secret);
-    memset(t, 0, sizeof *t);
 }
 
 static struct a2a_task *a2a_task_find(const char *id)
@@ -190,17 +184,20 @@ static int a2a_read_request_line(int fd, struct buf *buf, char **method, char **
 {
     char chunk[4096];
     ssize_t n;
+
     while ((n = read(fd, chunk, sizeof chunk)) > 0) {
+        char *eol, *p, *method_start, *path_start;
+
         if (buf_add(buf, chunk, n) != 0) return -1;
-        char *eol = strstr(buf->p, "\r\n");
+        eol = strstr(buf->p, "\r\n");
         if (eol) {
             *eol = '\0';
-            char *p = buf->p;
-            char *method_start = p;
+            p = buf->p;
+            method_start = p;
             p = strchr(p, ' ');
             if (!p) return 0;
             *p++ = '\0';
-            char *path_start = p;
+            path_start = p;
             p = strchr(p, ' ');
             if (!p) return 0;
             *p = '\0';
@@ -313,18 +310,24 @@ static void a2a_send_agent_card(int fd)
 
 static void a2a_send_json(int fd, cJSON *obj)
 {
+    char  *s;
+    size_t n;
+    char   hdr[128];
+    int    hl;
+
     if (!obj) return;
-    char *s = cJSON_PrintUnformatted(obj);
+    s = cJSON_PrintUnformatted(obj);
     if (!s) { cJSON_Delete(obj); return; }
-    size_t n = strlen(s);
-    char hdr[128];
-    int hl = snprintf(hdr, sizeof hdr,
+    n = strlen(s);
+    /* %lu, not %zu: ISO C90 has no z modifier.  sprintf, not snprintf: it is
+       C89's, and the header is sized for the longest line it can build. */
+    hl = sprintf(hdr,
         "HTTP/1.1 200 OK\r\n"
         "Content-Type: application/json\r\n"
-        "Content-Length: %zu\r\n"
+        "Content-Length: %lu\r\n"
         "A2A-Version: %s\r\n"
         "Connection: close\r\n"
-        "\r\n", n, A2A_VERSION);
+        "\r\n", (unsigned long) n, A2A_VERSION);
     (void) write(fd, hdr, hl);
     (void) write(fd, s, n);
     free(s);
@@ -540,15 +543,18 @@ static void a2a_deliver_push(struct a2a_task *task, const char *status)
 
 static void a2a_task_set_status(struct a2a_task *task, const char *status)
 {
+    cJSON *update;
+    cJSON *result;
+
     free(task->status);
     task->status = a2a_strdup(status);
     a2a_deliver_push(task, status);
 
     /* If streaming, send status update */
     if (task->stream_active && task->streaming_fd >= 0) {
-        cJSON *update = cJSON_CreateObject();
+        update = cJSON_CreateObject();
         cJSON_AddStringToObject(update, "jsonrpc", "2.0");
-        cJSON *result = cJSON_CreateObject();
+        result = cJSON_CreateObject();
         cJSON_AddStringToObject(result, "id", task->id);
         cJSON_AddStringToObject(result, "contextId", task->context_id);
         cJSON_AddStringToObject(result, "status", status);
@@ -559,37 +565,44 @@ static void a2a_task_set_status(struct a2a_task *task, const char *status)
 
 static cJSON *a2a_extract_text(cJSON *parts)
 {
-    if (!cJSON_IsArray(parts)) return NULL;
     struct buf buf;
+    cJSON     *p;
+    cJSON     *msg;
+
+    if (!cJSON_IsArray(parts)) return NULL;
     if (buf_init(&buf) != 0) return NULL;
-    cJSON *p;
     cJSON_ArrayForEach(p, parts) {
         cJSON *type = cJSON_GetObjectItem(p, "type");
+        cJSON *text;
+
         if (!cJSON_IsString(type) || strcmp(type->valuestring, "text") != 0) continue;
-        cJSON *text = cJSON_GetObjectItem(p, "text");
+        text = cJSON_GetObjectItem(p, "text");
         if (!cJSON_IsString(text)) continue;
         if (buf.len > 0) buf_add(&buf, "\n", 1);
         buf_add(&buf, text->valuestring, strlen(text->valuestring));
     }
-    cJSON *msg = buf.len > 0 ? cJSON_CreateString(buf.p) : NULL;
+    msg = buf.len > 0 ? cJSON_CreateString(buf.p) : NULL;
     buf_free(&buf);
     return msg;
 }
 
 static void a2a_handle_message_send(int fd, cJSON *id, cJSON *params)
 {
-    int    rc;
-    cJSON *msg = cJSON_GetObjectItem(params, "message");
+    int              rc;
+    int              n;
+    cJSON           *msg, *tid, *cid, *parts, *text, *last, *res;
+    struct a2a_task *task;
+
+    msg = cJSON_GetObjectItem(params, "message");
     if (!msg) { a2a_send_error(fd, id, -32602, "message/send needs message"); return; }
 
-    cJSON *tid = cJSON_GetObjectItem(msg, "taskId");
-    cJSON *cid = cJSON_GetObjectItem(msg, "contextId");
-    cJSON *parts = cJSON_GetObjectItem(msg, "parts");
+    tid = cJSON_GetObjectItem(msg, "taskId");
+    cid = cJSON_GetObjectItem(msg, "contextId");
+    parts = cJSON_GetObjectItem(msg, "parts");
 
-    cJSON *text = a2a_extract_text(parts);
+    text = a2a_extract_text(parts);
     if (!text) { a2a_send_error(fd, id, -32602, "no text part in message"); return; }
 
-    struct a2a_task *task;
     if (tid && cJSON_IsString(tid)) {
         task = a2a_task_find(tid->valuestring);
     } else {
@@ -634,8 +647,8 @@ static void a2a_handle_message_send(int fd, cJSON *id, cJSON *params)
     }
 
     /* last assistant message is the artifact */
-    int n = cJSON_GetArraySize(task->messages);
-    cJSON *last = n > 0 ? cJSON_GetArrayItem(task->messages, n - 1) : NULL;
+    n = cJSON_GetArraySize(task->messages);
+    last = n > 0 ? cJSON_GetArrayItem(task->messages, n - 1) : NULL;
     if (last && cJSON_GetObjectItem(last, "role") &&
         strcmp(cJSON_GetObjectItem(last, "role")->valuestring, "assistant") == 0) {
         cJSON *content = cJSON_GetObjectItem(last, "content");
@@ -660,7 +673,7 @@ static void a2a_handle_message_send(int fd, cJSON *id, cJSON *params)
     a2a_task_set_status(task, "completed");
 
     /* return Task object */
-    cJSON *res = cJSON_CreateObject();
+    res = cJSON_CreateObject();
     cJSON_AddStringToObject(res, "id", task->id);
     cJSON_AddStringToObject(res, "contextId", task->context_id);
     cJSON_AddStringToObject(res, "status", task->status);
