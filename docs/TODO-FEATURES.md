@@ -169,4 +169,8 @@ and prompts (client asks server) is still open; the fake server in
 
 Tests: `testing/fakemcp.py` gained a `FAKEMCP_FEATURES` mode that makes the
 server ask gork for all three and log the answers, and
-`testing/looptest.py::check_mcp_client_features` runs it.
+`testing/looptest.py::check_mcp_client_features` runs it.  `FAKEMCP_WORK` names
+the workspace for the resource read; the server sends every request in its
+`initialize` reply, since gork only answers server requests while it waits for
+a reply of its own and a follow-up sent later raced gork's exit on macOS and
+Cygwin.

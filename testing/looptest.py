@@ -837,7 +837,8 @@ def check_mcp_client_features():
         with open(os.path.join(home, ".gork", "mcp.json"), "w") as f:
             json.dump({"mcpServers": {"fake": {
                 "command": sys.executable, "args": [FAKEMCP],
-                "env": {"FAKEMCP_FEATURES": "1", "FAKEMCP_LOG": log}}}}, f)
+                "env": {"FAKEMCP_FEATURES": "1", "FAKEMCP_LOG": log,
+                        "FAKEMCP_WORK": work}}}}, f)
 
         srv = serve(H, 8089)
         try:

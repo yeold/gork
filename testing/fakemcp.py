@@ -21,6 +21,7 @@ def note(text):
 
 slow = None
 FEATURES = bool(os.environ.get("FAKEMCP_FEATURES"))    # ask gork for its client features
+FEATURES_WORK = os.environ.get("FAKEMCP_WORK")         # the workspace to name in a read
 TOOLS = [
     {"name": "echo", "description": "Echo text back.",
      "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}},
@@ -49,7 +50,13 @@ def one_line(text, n=200):
 def note_answer(mid, msg):
     """A server may ask the client for things too: gork's files as resources,
     its skills as prompts, and its model through sampling.  Log what came
-    back, and follow up where the answer names something to ask for."""
+    back.
+
+    The requests are all sent up front, in the initialize reply: a follow-up
+    sent from here would race the end of gork's startup.  gork only answers
+    server requests while it waits for a reply of its own, so a request that
+    arrives after the last reply of the handshake is never read -- gork exits
+    first on a slow host (macOS and Cygwin CI both failed this way)."""
     if "error" in msg:
         note("%s failed: %s" % (mid, one_line(msg["error"].get("message"))))
         return
@@ -57,16 +64,10 @@ def note_answer(mid, msg):
     if mid == "f1":
         rs = r.get("resources") or []
         note("resources %d first %s" % (len(rs), rs[0]["uri"] if rs else "none"))
-        if rs:
-            send({"jsonrpc": "2.0", "id": "f4", "method": "resources/read",
-                  "params": {"uri": rs[0]["uri"]}})
     elif mid == "f2":
         ps = r.get("prompts") or []
         sk = [p["name"] for p in ps if p.get("name", "").startswith("gork.skill.")]
         note("prompts %d skills %d" % (len(ps), len(sk)))
-        if sk:
-            send({"jsonrpc": "2.0", "id": "f5", "method": "prompts/get",
-                  "params": {"name": sk[0]}})
     elif mid == "f3":
         note("sampling %s" % one_line((r.get("content") or {}).get("text")))
     elif mid == "f4":
@@ -104,6 +105,11 @@ def handle(msg):
                   "params": {"messages": [{"role": "user", "content": {
                                 "type": "text", "text": "say hello"}}],
                              "maxTokens": 16}})
+            if FEATURES_WORK:
+                send({"jsonrpc": "2.0", "id": "f4", "method": "resources/read",
+                      "params": {"uri": "file://" + FEATURES_WORK + "/notes.txt"}})
+            send({"jsonrpc": "2.0", "id": "f5", "method": "prompts/get",
+                  "params": {"name": "gork.skill.demo"}})
     elif method == "tools/list":
         page = 1 if msg.get("params", {}).get("cursor") == "p2" else 0
         result = {"tools": [TOOLS[page]]}
