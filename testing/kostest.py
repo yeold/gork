@@ -451,14 +451,18 @@ def check_resolver(kex, iso, work):
         f.write(BASE_AUTORUN + '/hd0/1/GORK  ""  1200\n')
     mtools(auto, "::/SETTINGS/AUTORUN.DAT", img=ramdisk)
 
-    # 200 s: gork starts 12 s in (the DHCP wait) and the keys are retyped
-    # until they land.  On a loaded agent (six VMs and a few containers
-    # sharing it) a boot that would take 20 s idle can take a minute and a
-    # half, and 130 s was short enough that both attempts came up empty and
-    # the branch failed with an empty capture.
-    run_guest(ramdisk, disk, lambda: False, seconds=200, keys="hi\n",
+    # 300 s: gork starts 12 s in (the DHCP wait) and the keys are retyped
+    # until they land.  On a loaded agent (the eleven parallel branches and
+    # their VMs sharing one host) a boot that would take 20 s idle can take
+    # minutes: 130 s came up empty, and then 200 s did too -- both attempts
+    # in one build, with no GORKCAP.TMP at all, so the guest had not even
+    # reached gork's window before the run ended.
+    run_guest(ramdisk, disk, lambda: False, seconds=300, keys="hi\n",
               key_at=60)
     cap = mtype(disk, "::/GORKCAP.TMP") or ""
+    if not cap:
+        print("no capture file: the TUI never opened (boot, probably, "
+              "or gork never started)")
     assert "cannot resolve" not in cap, \
         "gork could not resolve %s -- the resolver is broken: %r" % (name, cap)
     assert "connect" in cap, \
@@ -481,10 +485,11 @@ def main():
                 try:
                     check(kex, iso, work)
                     break
-                except AssertionError:
+                except AssertionError as e:
                     if attempt == 2:
                         raise
-                    print("   the guest did nothing: booting it again")
+                    print("   %s failed (%s): booting it again" %
+                          (check.__name__, e))
     finally:
         shutil.rmtree(work, ignore_errors=True)
     print("all checks passed")
