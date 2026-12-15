@@ -97,7 +97,7 @@ jobs:
       - uses: cygwin/cygwin-install-action@3f0a3f9f988f7e96b8c18098ae05eaec175f5b52
         with:
           install-dir: C:\cygwin    # where the shell above looks for bash
-          packages: gcc-core make autoconf automake libncurses-devel python3 dash zip
+          packages: gcc-core binutils make autoconf automake libncurses-devel python3 dash zip unzip
       # As on macOS: without these the package is batch-only, and
       # testing/cygpacktest.py (which drives the TUI) fails on it.
       - run: autoreconf -i && ./configure --enable-tui --enable-mcp --enable-acp --enable-a2a && make
@@ -112,9 +112,16 @@ jobs:
       # DLLs, a shell and the terminal descriptions (cygpack.sh).
       - name: package
         run: |
-          sh cygpack.sh out
-          mkdir unpacked && cd unpacked && unzip -q ../out/gork-*-win32.zip
-          find . | sort
+          {
+            sh cygpack.sh out
+            mkdir unpacked && cd unpacked && unzip -q ../out/gork-*-win32.zip
+            find . | sort
+          } 2>&1 | tee pack_build.log
+      # As for looptest above: the log needs a login, an annotation does not.
+      - if: failure()
+        run: |
+          test -f pack_build.log || exit 0
+          printf '::error title=cygpack::%s\n' "$(tail -c 3000 pack_build.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
       # ... tried the way a user has it: unpacked, started from cmd by the
       # Windows Python, with nothing of Cygwin on the PATH.
       - name: package test
