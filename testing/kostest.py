@@ -314,7 +314,8 @@ def check_tool_loop(kex, iso, work):
     try:
         # the second request is the last thing gork does before it prints
         # the answer, so that is when the guest has done its work
-        run_guest(ramdisk, disk, lambda: len(turns) >= 2)
+        # 300 s: a busy agent (see check_resolver) can take minutes to boot
+        run_guest(ramdisk, disk, lambda: len(turns) >= 2, seconds=300)
     finally:
         srv.shutdown()
         srv.server_close()
@@ -375,11 +376,13 @@ def check_tui(kex, iso, work):
 
     srv = serve(H)
     try:
-        # 130 s: the guest boots for 20-odd seconds and the keys are
+        # 300 s: the guest boots for 20-odd seconds and the keys are
         # retyped until they land, so a loaded machine still gets there.
         # The keys go in well after the window is up: at 40 s a loaded agent
-        # had not drawn it yet, and the line went into nothing.
-        run_guest(ramdisk, disk, lambda: len(turns) >= 1, seconds=180,
+        # had not drawn it yet, and the line went into nothing.  180 s came
+        # up empty on both boots of gork-packages #224 (<no capture file>):
+        # the same slow boot as the resolver check, under the same load.
+        run_guest(ramdisk, disk, lambda: len(turns) >= 1, seconds=300,
                   keys="hi\n", key_at=70)
     finally:
         srv.shutdown()
