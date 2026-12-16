@@ -43,6 +43,13 @@ BASE_AUTORUN = (
 
 BINARY = sys.argv[1] if len(sys.argv) > 1 else None
 PORT = 8098
+# A loaded agent -- the eleven parallel branches and their VMs sharing one
+# host, and gork and gork-packages sharing it -- can take minutes to boot.
+# 130 s, then 200 s, then 300 s came up with no GORKCAP.TMP at all on both
+# attempts (gork-packages #224 and #233, while gork/master #153 passed on
+# the same commit at the same time).  One budget for every check, so raising
+# it for the last slow boot cannot leave the next one to fail a sibling.
+BOOT_SECONDS = 480
 VM = os.path.join(os.environ.get("GORK_VM",
                                  os.path.expanduser("~/.cache/gork-vm")),
                   "kolibrios")
@@ -314,8 +321,8 @@ def check_tool_loop(kex, iso, work):
     try:
         # the second request is the last thing gork does before it prints
         # the answer, so that is when the guest has done its work
-        # 300 s: a busy agent (see check_resolver) can take minutes to boot
-        run_guest(ramdisk, disk, lambda: len(turns) >= 2, seconds=300)
+        # BOOT_SECONDS: a busy agent can take minutes to boot
+        run_guest(ramdisk, disk, lambda: len(turns) >= 2, seconds=BOOT_SECONDS)
     finally:
         srv.shutdown()
         srv.server_close()
@@ -376,13 +383,13 @@ def check_tui(kex, iso, work):
 
     srv = serve(H)
     try:
-        # 300 s: the guest boots for 20-odd seconds and the keys are
+        # BOOT_SECONDS: the guest boots for 20-odd seconds and the keys are
         # retyped until they land, so a loaded machine still gets there.
         # The keys go in well after the window is up: at 40 s a loaded agent
         # had not drawn it yet, and the line went into nothing.  180 s came
-        # up empty on both boots of gork-packages #224 (<no capture file>):
-        # the same slow boot as the resolver check, under the same load.
-        run_guest(ramdisk, disk, lambda: len(turns) >= 1, seconds=300,
+        # up empty on both boots of gork-packages #224 (<no capture file>),
+        # 300 s on both boots of #233.
+        run_guest(ramdisk, disk, lambda: len(turns) >= 1, seconds=BOOT_SECONDS,
                   keys="hi\n", key_at=70)
     finally:
         srv.shutdown()
@@ -454,13 +461,12 @@ def check_resolver(kex, iso, work):
         f.write(BASE_AUTORUN + '/hd0/1/GORK  ""  1200\n')
     mtools(auto, "::/SETTINGS/AUTORUN.DAT", img=ramdisk)
 
-    # 300 s: gork starts 12 s in (the DHCP wait) and the keys are retyped
-    # until they land.  On a loaded agent (the eleven parallel branches and
-    # their VMs sharing one host) a boot that would take 20 s idle can take
-    # minutes: 130 s came up empty, and then 200 s did too -- both attempts
-    # in one build, with no GORKCAP.TMP at all, so the guest had not even
-    # reached gork's window before the run ended.
-    run_guest(ramdisk, disk, lambda: False, seconds=300, keys="hi\n",
+    # BOOT_SECONDS: gork starts 12 s in (the DHCP wait) and the keys are
+    # retyped until they land.  On a loaded agent a boot that would take 20 s
+    # idle can take minutes: 130 s came up empty, and then 200 s did too --
+    # both attempts in one build, with no GORKCAP.TMP at all, so the guest
+    # had not even reached gork's window before the run ended.
+    run_guest(ramdisk, disk, lambda: False, seconds=BOOT_SECONDS, keys="hi\n",
               key_at=60)
     cap = mtype(disk, "::/GORKCAP.TMP") or ""
     if not cap:
