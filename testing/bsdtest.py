@@ -340,7 +340,11 @@ def main():
         for want, answer in BOOT.get(target, []):
             c.expect(want, timeout=300)
             c.send(answer)
-        c.expect(b"login:", timeout=float(os.environ.get("GORK_BOOT_TIMEOUT", "900")))
+        # 1800 s: a loaded agent (gork and gork-packages share the two
+        # executors, both running this matrix) missed the old 900 s on
+        # netbsd-amd64 in gork/master #154 while gork-packages #234 passed
+        # this commit at the same time.
+        c.expect(b"login:", timeout=float(os.environ.get("GORK_BOOT_TIMEOUT", "1800")))
         c.send("root\r")
         if c.expect(b"# ", b"$ ", b"assword:", timeout=120) == b"assword:":
             c.send(PASSWORD + "\r")
@@ -351,7 +355,8 @@ def main():
         c.send(MOUNT[osname] + " && cp /cd/* /tmp/ && chmod +x /tmp/gork /tmp/fakeapi\r")
         c.expect(b"@@ ", timeout=120)
         c.send("sh /tmp/vmcheck.sh /tmp/gork /tmp/fakeapi /tmp/mcp.sh; echo vmcheck=$?\r")
-        r = c.expect(b"vmcheck=0", b"vmcheck=1", b"vmcheck=2", timeout=900)
+        # Raised with the login wait: the same slow guest runs vmcheck.
+        r = c.expect(b"vmcheck=0", b"vmcheck=1", b"vmcheck=2", timeout=1800)
         # The console is a tty, so the TUI can be started on it: gork with
         # no task asks the trust question before curses, then draws its
         # hint line, and /quit returns to the shell.  A batch-only build
