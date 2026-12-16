@@ -2262,9 +2262,16 @@ static int ask_trust(const char *file, const char *home)
                     "  y  yes\n"
                     "  e  yes, and let gork edit files here without asking\n"
                     "  n  no, quit\n> ");
-    if (fgets(ans, sizeof ans, stdin) == NULL) return 0;
-    lvl = (ans[0] == 'y' || ans[0] == 'Y') ? 1
-        : (ans[0] == 'e' || ans[0] == 'E') ? 2 : 0;
+    for (;;) {
+        if (fgets(ans, sizeof ans, stdin) == NULL) return 0;
+        lvl = (ans[0] == 'y' || ans[0] == 'Y') ? 1
+            : (ans[0] == 'e' || ans[0] == 'E') ? 2 : 0;
+        if (lvl != 0 || (ans[0] != '\n' && ans[0] != '\r')) break;
+        /* An empty line asks again rather than quitting: a keystroke lost
+           before Enter (a loaded DOS box drops one now and then) must not be
+           taken for "n" and close the program. */
+        fprintf(stderr, "> ");
+    }
     if (lvl == 0) return 0;
 
     if (join(dir, sizeof dir, file, "") == 0 && strrchr(dir, '/') != NULL) {

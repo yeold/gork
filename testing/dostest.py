@@ -754,7 +754,7 @@ def check_tui(g):
     g.type("cls\n")
     g.wait(r"^C:\\W>$", 10)
     # Ensure trust file doesn't exist (fresh disk image, but belt-and-suspenders)
-    g.type("if exist \\.gork\\trusted del \\.gork\\trusted\n")
+    g.type("if exist c:\\_gork\\trusted del c:\\_gork\\trusted\n")
     g.wait(r"^C:\\W>$", 5)
     g.type(GORK + "\n")
     g.wait("no, quit")
