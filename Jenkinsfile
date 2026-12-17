@@ -24,7 +24,13 @@
 
 pipeline {
     agent { label 'docker' }
-    options { buildDiscarder(logRotator(numToKeepStr: '20')) }
+    options {
+        buildDiscarder(logRotator(numToKeepStr: '20'))
+        // One matrix at a time: a second build on the same host starved
+        // the QEMU guests and failed branches on timeouts.  A push while
+        // one runs supersedes it rather than queueing behind it.
+        disableConcurrentBuilds(abortPrevious: true)
+    }
     stages {
         stage('dist') {
             steps {
@@ -78,6 +84,9 @@ docker run --rm -e TAG_NAME -v "$PWD":/src:ro -v "$PWD/out":/out debian:stable s
             }
         }
         stage('packages') {
+            // A failed branch is enough: do not keep the rest of the
+            // matrix running for another 40 minutes just to report it.
+            failFast true
             parallel {
                 stage('rpm') {
                     steps {
