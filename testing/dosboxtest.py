@@ -42,7 +42,7 @@ def read(c, name):
     return None
 
 
-def drive(zip_path):
+def drive(zip_path, timeout=20):
     """A fresh C: with gork.exe, the packet driver and a work directory."""
     c = tempfile.mkdtemp(prefix="dosbox")
     with zipfile.ZipFile(zip_path) as z:
@@ -56,7 +56,7 @@ def drive(zip_path):
             "WATTCP.CFG": "my_ip = 10.0.2.15\nnetmask = 255.255.255.0\n"
                           "gateway = 10.0.2.2\nnameserver = 10.0.2.3\n",
             "GORK.CNF": "relay = 10.0.2.2:%d\nhost = fake.local\n"
-                        "timeout = 20\nretries = 0\n" % T.PORT,
+                        "timeout = %d\nretries = 0\n" % (T.PORT, timeout),
             "W/IN.TXT": "inside\n"}.items():
         with open(os.path.join(c, name), "w", newline="\r\n") as f:
             f.write(body)
@@ -86,16 +86,15 @@ def check_286(zip_path):
 def check_8086(zip_path):
     """--version, and the TUI: the trust prompt, the line editor, a task
     that fails for want of a network, and /quit."""
-    c = drive(zip_path)
-    # 900 s: an 8086 with cycles=max is the slowest guest here, and on a
-    # loaded agent (six BSD VMs, the grub branch and gork-packages sharing
-    # the host) the boot, the trust question and the autotyped line took
-    # longer than the 240 s every other dosbox() call allows.  It timed out
-    # at 240 on the v1.7.2 tag build, and at 480 on master #158 while
-    # gork-packages #237 shared the agent.
+    # The typist has to wait for gork, and for the failed task: keys sent
+    # while the TUI is loading are lost, and keys typed while a turn runs
+    # are dropped by tui_poll_abort.  An 8086 takes its time over both, so
+    # the first key waits 30 s and the rest come 8 s apart; the task's
+    # timeout is short, so /quit is typed after the failure is on screen.
+    c = drive(zip_path, timeout=4)
     dosbox("8086", c, [
         "gork --version > V.TXT", "cd W",
-        "autotype -w 4 -p 1 y enter i x home h end bspace enter"
+        "autotype -w 30 -p 8 y enter i x home h end bspace enter"
         " slash q u i t enter",
         "..\\gork", "echo done > ..\\DONE.TXT"], secs=900)
     v = read(c, "V.TXT")
