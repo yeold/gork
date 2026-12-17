@@ -17,7 +17,7 @@ gork (1.7.3) unstable; urgency=medium
     "no" and quit; a lost keystroke now asks again.
   * Changed: test deadlines raised for a loaded CI host -- KolibriOS has
     one 480 s boot budget for its three checks, BSD login and vmcheck wait
-    1800 s, and the 8086 DOSBox check gets 480 s.  The Cygwin CI job
+    1800 s, and the 8086 DOSBox check gets 900 s.  The Cygwin CI job
     installs binutils and unzip and surfaces the package step's log.
     `dosbuild.sh` fetches the DJGPP packages from a mirror because
     www.delorie.com stopped resolving.
