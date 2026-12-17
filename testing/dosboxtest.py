@@ -89,13 +89,14 @@ def check_8086(zip_path):
     # The typist has to wait for gork, and for the failed task: keys sent
     # while the TUI is loading are lost, and keys typed while a turn runs
     # are dropped by tui_poll_abort.  An 8086 takes its time over both, so
-    # the first key waits 30 s and the rest come 8 s apart; the task's
-    # timeout is short, so /quit is typed after the failure is on screen.
+    # the first key waits 30 s and the rest come 8 s apart; four commas
+    # pause 32 s more after enter, so /quit is typed once the failed
+    # task has returned.
     c = drive(zip_path, timeout=4)
     dosbox("8086", c, [
         "gork --version > V.TXT", "cd W",
         "autotype -w 30 -p 8 y enter i x home h end bspace enter"
-        " slash q u i t enter",
+        " , , , , slash q u i t enter",
         "..\\gork", "echo done > ..\\DONE.TXT"], secs=900)
     v = read(c, "V.TXT")
     assert v is not None and v.startswith("gork "), v
