@@ -19,6 +19,8 @@ gork (1.7.3) unstable; urgency=medium
     one 480 s boot budget for its three checks, BSD login and vmcheck wait
     1800 s, and the 8086 DOSBox check gets 480 s.  The Cygwin CI job
     installs binutils and unzip and surfaces the package step's log.
+    `dosbuild.sh` fetches the DJGPP packages from a mirror because
+    www.delorie.com stopped resolving.
   * Documentation: Nugget Linux 68k as a port to try, and what a first
     attempt at ZealOS showed.
 

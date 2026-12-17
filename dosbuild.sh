@@ -8,7 +8,9 @@ set -eu
 OUT=${1:-out}
 WORK=${2:-/tmp/gork-dos}
 DJ=https://github.com/andrewwutw/build-djgpp/releases/download/v3.4/djgpp-linux64-gcc1220.tar.bz2
-TK=https://www.delorie.com/pub/djgpp/current
+# www.delorie.com stopped resolving on 2026-12-17; this mirror carries the
+# same files, and the checksums pinned below are the proof.
+TK=https://www.mirrorservice.org/sites/ftp.delorie.com/pub/djgpp/current
 
 get() {     # get URL SHA256: download into $WORK unless already there
     f=$WORK/$(basename "$1")
