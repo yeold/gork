@@ -1,3 +1,29 @@
+gork (1.7.3) unstable; urgency=medium
+
+  * New: the MCP client requests a server makes of gork are answered for
+    real instead of placeholders.  `resources/list` lists the working
+    directory and `resources/read` returns the file's text through
+    `confine()`; `prompts/list` returns two built-in prompts and one per
+    loaded skill, and `prompts/get` answers them; `sampling/createMessage`
+    runs the server's messages through gork's own model (a real API call,
+    so a server can spend the user's tokens).  MCP defines no
+    server-to-client resources/prompts call: those two are gork's own
+    extension, not spec conformance, and the README and TODO say so.
+  * Fixed: a build with `--enable-a2a` failed on Windows and other no-fork
+    targets, because `a2a.c` tested `GORK_NO_FORK` before including
+    `port.h`; the A2A state in `main.c` is now guarded by the same
+    expression, and the C89 warnings in `a2a.c` are gone.
+  * Fixed: an empty answer to the DOS TUI's trust question was taken as
+    "no" and quit; a lost keystroke now asks again.
+  * Changed: test deadlines raised for a loaded CI host -- KolibriOS has
+    one 480 s boot budget for its three checks, BSD login and vmcheck wait
+    1800 s, and the 8086 DOSBox check gets 480 s.  The Cygwin CI job
+    installs binutils and unzip and surfaces the package step's log.
+  * Documentation: Nugget Linux 68k as a port to try, and what a first
+    attempt at ZealOS showed.
+
+ -- Yeold <isac.selea@gmail.com>  Thu, 17 Dec 2026 07:48:58 +0100
+
 gork (1.7.2) unstable; urgency=medium
 
   * Fixed: the 1.7.1 FreeBSD, NetBSD and OpenBSD packages shipped without the
