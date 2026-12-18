@@ -770,19 +770,29 @@ def check_tui(g):
         except AssertionError:
             if attempt == 5 or "no, quit" not in g.screen():
                 raise
+    # One key at a time, waiting for each echo: a loaded host drops a
+    # fast burst now and then, and "ix" in one write lost the i once
+    # (the request went out as "h").
     for attempt in range(3):
-        g.type("ix")                    # Home, h; End, Backspace: hi
-        g.key("home")
-        g.type("h")
-        g.key("end")
-        g.type("\b")
+        g.key("ctrl-u")
+        time.sleep(0.5)
         try:
+            g.type("i")
+            g.wait(r"> i$", 5)
+            g.type("x")
+            g.wait(r"> ix$", 5)
+            g.key("home")
+            time.sleep(0.5)
+            g.type("h")
+            g.wait(r"> hix$", 10)       # Home, h; End, Backspace: hi
+            g.key("end")
+            time.sleep(0.5)
+            g.type("\b")
             g.wait(r"> hi$", 10)
             break
         except AssertionError:
             if attempt == 2:
                 raise
-            g.key("ctrl-u")
             time.sleep(1)
     g.type("\n")
     try:
