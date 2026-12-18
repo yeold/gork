@@ -80,7 +80,18 @@ the system's libc all the same (tried on Alpine, which has none).
 Jenkins is at http://osgiliath.selea.internal:8080 and reads Forgejo, not
 GitHub: `gork` builds `master` and the `v*` tags, `gork-relay` builds its
 `main` and tags, both started by Forgejo's webhooks (push, create,
-delete). The old `main` job is still listed and disabled.
+delete). The old `main` job is gone.
+
+The standalone `gork-packages` job (GitHub `main`, polled every 15
+minutes) was deleted on 2026-12-17.  It ran the same Jenkinsfile as
+`gork/master` on the same commits, so every push put two full matrices on
+the agent's two executors (22 parallel docker/QEMU stages on one host)
+and branches failed on timeouts while the same tree passed alone.  Never
+add a second job running this Jenkinsfile.  The pipeline has
+`disableConcurrentBuilds(abortPrevious: true)`, `failFast true`, a 120
+minute timeout and keeps artifacts for 5 builds; tag only after one quiet
+matrix passes on the commit, and fix a branch that times out alone by
+finding the race, not by raising its deadline again.
 
 Two sets of tokens, and they fail differently:
 

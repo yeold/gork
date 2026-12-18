@@ -25,7 +25,10 @@
 pipeline {
     agent { label 'docker' }
     options {
-        buildDiscarder(logRotator(numToKeepStr: '20'))
+        buildDiscarder(logRotator(numToKeepStr: '20',
+                                  artifactNumToKeepStr: '5'))
+        // A stuck guest must not hold the only agent for hours.
+        timeout(time: 120, unit: 'MINUTES')
         // One matrix at a time: a second build on the same host starved
         // the QEMU guests and failed branches on timeouts.  A push while
         // one runs supersedes it rather than queueing behind it.
