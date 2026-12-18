@@ -139,19 +139,32 @@ firmware, no serial. A card and a `message/send` round trip against
 
 ## Model Context Protocol (MCP): client features
 
-**Status 2026-12-07: implemented, with one caveat below.** MCP is implemented
-(`mcp.c`, `mcp.h`), stdio and streamable HTTP servers work, and the client
-answers the requests a server makes of it:
+**Status 2026-12-18: implemented in both directions.** MCP is implemented
+(`mcp.c`, `mcp.h`), stdio and streamable HTTP servers work. gork asks each
+server for its tools, and for the resources and prompts the server's
+`initialize` capabilities announce; it also answers the requests a server
+makes of it:
 
-- **Resources**: `resources/list` returns one entry per file of gork's
-  working directory (`file://<absolute path>`, hidden entries left out), and
-  `resources/read` returns the file's real text. The read goes through
-  `confine()`, the same confinement the file tools use, so a server cannot
-  reach outside the workspace or through a symlink. The file work is main.c's
-  (`gork_mcp_list`, `gork_mcp_read`), because mcp.c does not own the root.
-- **Prompts**: `prompts/list` returns `gork.code_review`, `gork.summarize`
-  and one prompt per loaded skill, named `gork.skill.<name>`; `prompts/get`
-  answers the built-ins' instructions or reads the skill's `SKILL.md`.
+- **Server features the client asks for**: when a server advertises
+  `resources` in its `initialize` result, gork offers
+  `mcp__<server>__resources`: no `uri` calls `resources/list` (all pages) and
+  prints each resource, and `uri` calls `resources/read` and returns its text
+  (a binary `blob` is noted, not included). When it advertises `prompts`,
+  `mcp__<server>__prompts` lists them with `prompts/list` and their arguments,
+  or calls `prompts/get` with a `name` and `arguments` and returns the
+  messages. Calls take the usual MCP approval and output cap; a server
+  without the capability gets neither tool.
+- **Resources (server-to-client extension)**: `resources/list` returns one
+  entry per file of gork's working directory (`file://<absolute path>`,
+  hidden entries left out), and `resources/read` returns the file's real
+  text. The read goes through `confine()`, the same confinement the file
+  tools use, so a server cannot reach outside the workspace or through a
+  symlink. The file work is main.c's (`gork_mcp_list`, `gork_mcp_read`),
+  because mcp.c does not own the root.
+- **Prompts (server-to-client extension)**: `prompts/list` returns
+  `gork.code_review`, `gork.summarize` and one prompt per loaded skill, named
+  `gork.skill.<name>`; `prompts/get` answers the built-ins' instructions or
+  reads the skill's `SKILL.md`.
 - **Sampling**: `sampling/createMessage` posts the server's messages through
   gork's own model (`gork_mcp_sample` in main.c, on the connection MCP servers
   were started for) and returns `{role, content, model, stopReason}`. It is a
@@ -159,18 +172,19 @@ answers the requests a server makes of it:
   prompt to allow one call at a time.
 
 Caveat: MCP defines resources and prompts as *server* features -- the client
-calls `resources/list` on the server. It has no server-to-client
-`resources/list`/`prompts/list`, which is the direction gork answers. These
-handlers are therefore gork's extension, not spec conformance, and a server
-that wants gork's files works only because it asks backwards. `sampling` is
-the one client feature the spec defines. Consuming a server's own resources
-and prompts (client asks server) is still open; the fake server in
-`testing/fakemcp.py` implements both, and nothing in gork calls them.
+calls `resources/list` on the server -- and has no server-to-client
+`resources/list`/`prompts/list`. The server-to-client handlers gork answers
+are therefore its own extension, not spec conformance, and a server that
+wants gork's files works only because it asks backwards. `sampling` is the
+one client feature the spec defines. Consuming a server's own resources and
+prompts is now done through the two tools above.
 
-Tests: `testing/fakemcp.py` gained a `FAKEMCP_FEATURES` mode that makes the
-server ask gork for all three and log the answers, and
-`testing/looptest.py::check_mcp_client_features` runs it.  `FAKEMCP_WORK` names
-the workspace for the resource read; the server sends every request in its
-`initialize` reply, since gork only answers server requests while it waits for
-a reply of its own and a follow-up sent later raced gork's exit on macOS and
-Cygwin.
+Tests: `testing/fakemcp.py` has a `FAKEMCP_FEATURES` mode (server asks gork
+for all three and logs the answers, run by
+`testing/looptest.py::check_mcp_client_features`; `FAKEMCP_WORK` names the
+workspace for the read and the requests go in the `initialize` reply, since
+gork only answers server requests while waiting for a reply of its own), and
+`FAKEMCP_CAPS` controls which capabilities it advertises.
+`testing/looptest.py::check_mcp_server_features` drives gork's resource read,
+resource list, prompt get with arguments and prompt list against it; `check_mcp`
+checks that a server advertising no capabilities gets neither tool.

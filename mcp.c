@@ -58,11 +58,16 @@ struct server {
     char      *auth_token;      /* token value */
 };
 
+#define MTOOL_CALL       0
+#define MTOOL_RESOURCES  1
+#define MTOOL_PROMPTS    2
+
 struct mtool {
     int    srv;                 /* index into servers */
-    char  *tool;                /* the server's own name for it */
+    char  *tool;                /* the server's own name for it, NULL for a feature tool */
     cJSON *def;                 /* {name, description, input_schema} */
     int    always;
+    int    kind;                /* MTOOL_* */
 };
 
 static struct server *servers;
@@ -1081,15 +1086,76 @@ static void add_tool(int si, cJSON *t, cJSON *auto_approve)
     nt[nmtools].srv    = si;
     nt[nmtools].def    = def;
     nt[nmtools].always = listed(auto_approve, name->valuestring);
+    nt[nmtools].kind   = MTOOL_CALL;
+    nmtools++;
+}
+
+/* A tool gork itself answers for a server capability: listing or reading
+   the server's resources, or listing or getting its prompts.  It takes the
+   mcp__<server>__<suffix> name so the model can tell whose it is, and is
+   only added when the server's initialize result declared the capability
+   and no server tool already took that name. */
+static void add_feature_tool(int si, int kind, const char *suffix,
+                             const char *desc, const char *schema)
+{
+    cJSON        *def, *sch;
+    struct mtool *nt;
+    char          full[TOOL_NAME_MAX + 8], body[256];
+    const char   *p;
+    int           i;
+
+    if (strlen(servers[si].name) + strlen(suffix) + 7 > TOOL_NAME_MAX) {
+        fprintf(stderr, "gork: MCP server %s: %s tool: name too long, skipped\n",
+                servers[si].name, suffix);
+        return;
+    }
+    strcpy(full, "mcp__");
+    strcat(full, servers[si].name);
+    strcat(full, "__");
+    strcat(full, suffix);
+    for (p = full; *p; p++) {
+        if (!isalnum((unsigned char) *p) && *p != '_' && *p != '-') {
+            fprintf(stderr, "gork: MCP tool %s: name has characters the "
+                            "API refuses, skipped\n", full);
+            return;
+        }
+    }
+    for (i = 0; i < nmtools; i++) {
+        cJSON *n = cJSON_GetObjectItem(mtools[i].def, "name");
+        if (cJSON_IsString(n) && strcmp(n->valuestring, full) == 0) {
+            fprintf(stderr, "gork: MCP tool %s: name already taken, skipped\n",
+                    full);
+            return;
+        }
+    }
+
+    sch = cJSON_Parse(schema);
+    def = cJSON_CreateObject();
+    nt  = (struct mtool *) realloc(mtools, (nmtools + 1) * sizeof *mtools);
+    if (nt != NULL) mtools = nt;
+    sprintf(body, desc, servers[si].name);
+    if (sch == NULL || def == NULL || nt == NULL ||
+        cJSON_AddStringToObject(def, "name", full) == NULL ||
+        cJSON_AddStringToObject(def, "description", body) == NULL) {
+        cJSON_Delete(sch);
+        cJSON_Delete(def);
+        return;
+    }
+    cJSON_AddItemToObject(def, "input_schema", sch);
+    nt[nmtools].srv    = si;
+    nt[nmtools].tool   = NULL;
+    nt[nmtools].def    = def;
+    nt[nmtools].always = 0;
+    nt[nmtools].kind   = kind;
     nmtools++;
 }
 
 static void start_server(const char *name, cJSON *cfg)
 {
     struct server *ns, *s;
-    cJSON         *params, *info, *res, *nc, *pv;
+    cJSON         *params, *info, *res, *nc, *pv, *caps, *cr, *cp;
     char          *cursor = NULL;
-    int            si, pages = 0;
+    int            si, pages = 0, have_res = 0, have_prompts = 0;
 
     ns = (struct server *) realloc(servers, (nservers + 1) * sizeof *servers);
     if (ns == NULL) return;
@@ -1141,6 +1207,13 @@ static void start_server(const char *name, cJSON *cfg)
     pv = cJSON_GetObjectItem(res, "protocolVersion");
     if (cJSON_IsString(pv) && strlen(pv->valuestring) < sizeof s->proto)
         strcpy(s->proto, pv->valuestring);
+    caps = cJSON_GetObjectItem(res, "capabilities");
+    if (caps != NULL) {
+        cr = cJSON_GetObjectItem(caps, "resources");
+        cp = cJSON_GetObjectItem(caps, "prompts");
+        if (cJSON_IsObject(cr) || cJSON_IsTrue(cr)) have_res = 1;
+        if (cJSON_IsObject(cp) || cJSON_IsTrue(cp)) have_prompts = 1;
+    }
     cJSON_Delete(res);
     notify(s, "notifications/initialized");
 
@@ -1173,6 +1246,18 @@ static void start_server(const char *name, cJSON *cfg)
         cJSON_Delete(res);
     } while (cursor != NULL && ++pages < MAX_PAGES);
     free(cursor);
+    if (have_res)
+        add_feature_tool(si, MTOOL_RESOURCES, "resources",
+            "List MCP server %s's resources, or read one when uri is given.",
+            "{\"type\":\"object\",\"properties\":{\"uri\":{\"type\":\"string\","
+            "\"description\":\"Resource URI to read; omit to list the resources.\"}}}");
+    if (have_prompts)
+        add_feature_tool(si, MTOOL_PROMPTS, "prompts",
+            "List MCP server %s's prompts, or get one when name is given.",
+            "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\","
+            "\"description\":\"Prompt name; omit to list the prompts.\"},"
+            "\"arguments\":{\"type\":\"object\",\"description\":"
+            "\"Prompt arguments as name/value pairs.\"}}}");
 }
 
 /* Zed puts command, args and env (or url and headers) in a "transport"
@@ -1281,6 +1366,281 @@ int *mcp_always(int i)
     return &mtools[i].always;
 }
 
+/* ------------------------------------------------------------------ */
+/* server features the client asks for: resources and prompts          */
+/* ------------------------------------------------------------------ */
+
+static char *mcp_srv_error(struct server *s)
+{
+    char msg[320];
+
+    sprintf(msg, "error: MCP server %.50s: %.200s", s->name, rpc_err);
+    return mstrdup(msg);
+}
+
+static cJSON *mcp_list_pages(struct server *s, const char *method,
+                             const char *key)
+{
+    cJSON *all, *params, *res, *item, *copy, *nc;
+    char  *cursor = NULL;
+    int    pages = 0;
+
+    all = cJSON_CreateArray();
+    if (all == NULL) return NULL;
+    do {
+        params = cJSON_CreateObject();
+        if (params == NULL) {
+            cJSON_Delete(all);
+            return NULL;
+        }
+        if (cursor != NULL) cJSON_AddStringToObject(params, "cursor", cursor);
+        free(cursor);
+        cursor = NULL;
+        res = rpc(s, method, params, relay_timeout);
+        if (res == NULL) {
+            cJSON_Delete(all);
+            return NULL;
+        }
+        cJSON_ArrayForEach(item, cJSON_GetObjectItem(res, key)) {
+            copy = cJSON_Duplicate(item, 1);
+            if (copy == NULL) {
+                cJSON_Delete(res);
+                cJSON_Delete(all);
+                return NULL;
+            }
+            cJSON_AddItemToArray(all, copy);
+        }
+        nc = cJSON_GetObjectItem(res, "nextCursor");
+        if (cJSON_IsString(nc) && *nc->valuestring != '\0')
+            cursor = mstrdup(nc->valuestring);
+        cJSON_Delete(res);
+    } while (cursor != NULL && ++pages < MAX_PAGES);
+    free(cursor);
+    return all;
+}
+
+static int add_field(struct buf *b, const char *label, cJSON *obj,
+                     const char *key)
+{
+    cJSON *v = cJSON_GetObjectItem(obj, key);
+
+    if (!cJSON_IsString(v)) return 0;
+    if (adds(b, label) != 0 || adds(b, v->valuestring) != 0 ||
+        adds(b, "\n") != 0)
+        return -1;
+    return 0;
+}
+
+static int add_content(struct buf *b, cJSON *content)
+{
+    cJSON *item, *text, *type;
+    char   msg[160];
+
+    if (cJSON_IsArray(content)) {
+        cJSON_ArrayForEach(item, content)
+            if (add_content(b, item) != 0) return -1;
+        return 0;
+    }
+    text = cJSON_IsObject(content) ? cJSON_GetObjectItem(content, "text")
+                                   : NULL;
+    if (cJSON_IsString(text)) return adds(b, text->valuestring);
+    if (cJSON_IsObject(content)) {
+        type = cJSON_GetObjectItem(content, "type");
+        sprintf(msg, "[%.60s content omitted]",
+                cJSON_IsString(type) ? type->valuestring : "unknown");
+        return adds(b, msg);
+    }
+    return 0;
+}
+
+static char *mcp_resources_read(struct server *s, const char *uri,
+                                int *is_err)
+{
+    cJSON     *params, *res, *item, *text, *blob, *mime;
+    struct buf b;
+    char       msg[200];
+
+    params = cJSON_CreateObject();
+    if (params == NULL) return NULL;
+    cJSON_AddStringToObject(params, "uri", uri);
+    res = rpc(s, "resources/read", params, relay_timeout);
+    if (res == NULL) return mcp_srv_error(s);
+    if (buf_init(&b) != 0) {
+        cJSON_Delete(res);
+        return NULL;
+    }
+    cJSON_ArrayForEach(item, cJSON_GetObjectItem(res, "contents")) {
+        text = cJSON_GetObjectItem(item, "text");
+        blob = cJSON_GetObjectItem(item, "blob");
+        if (cJSON_IsString(text)) {
+            if (adds(&b, text->valuestring) != 0 || adds(&b, "\n") != 0)
+                goto oom;
+        } else if (cJSON_IsString(blob)) {
+            mime = cJSON_GetObjectItem(item, "mimeType");
+            sprintf(msg, "[binary content%s%.60s omitted]\n",
+                    cJSON_IsString(mime) ? " " : "",
+                    cJSON_IsString(mime) ? mime->valuestring : "");
+            if (adds(&b, msg) != 0) goto oom;
+        }
+    }
+    if (b.len == 0 && adds(&b, "(no contents)\n") != 0) goto oom;
+    if (b.len > MCP_OUT_MAX) {
+        b.len = MCP_OUT_MAX;
+        b.p[b.len] = '\0';
+        if (adds(&b, "\n[output truncated]\n") != 0) goto oom;
+    }
+    cJSON_Delete(res);
+    *is_err = 0;
+    return b.p;
+oom:
+    buf_free(&b);
+    cJSON_Delete(res);
+    return NULL;
+}
+
+static char *mcp_resources_list(struct server *s, int *is_err)
+{
+    cJSON     *all, *r;
+    struct buf b;
+
+    all = mcp_list_pages(s, "resources/list", "resources");
+    if (all == NULL) return mcp_srv_error(s);
+    if (buf_init(&b) != 0) {
+        cJSON_Delete(all);
+        return NULL;
+    }
+    cJSON_ArrayForEach(r, all) {
+        if (add_field(&b, "uri: ", r, "uri") != 0 ||
+            add_field(&b, "  name: ", r, "name") != 0 ||
+            add_field(&b, "  mimeType: ", r, "mimeType") != 0 ||
+            add_field(&b, "  description: ", r, "description") != 0 ||
+            adds(&b, "\n") != 0)
+            goto oom;
+    }
+    if (b.len == 0 && adds(&b, "(no resources)\n") != 0) goto oom;
+    if (b.len > MCP_OUT_MAX) {
+        b.len = MCP_OUT_MAX;
+        b.p[b.len] = '\0';
+        if (adds(&b, "\n[output truncated]\n") != 0) goto oom;
+    }
+    cJSON_Delete(all);
+    *is_err = 0;
+    return b.p;
+oom:
+    buf_free(&b);
+    cJSON_Delete(all);
+    return NULL;
+}
+
+static char *mcp_prompts_list(struct server *s, int *is_err)
+{
+    cJSON     *all, *p, *a, *v;
+    struct buf b;
+
+    all = mcp_list_pages(s, "prompts/list", "prompts");
+    if (all == NULL) return mcp_srv_error(s);
+    if (buf_init(&b) != 0) {
+        cJSON_Delete(all);
+        return NULL;
+    }
+    cJSON_ArrayForEach(p, all) {
+        if (add_field(&b, "name: ", p, "name") != 0 ||
+            add_field(&b, "  description: ", p, "description") != 0)
+            goto oom;
+        cJSON_ArrayForEach(a, cJSON_GetObjectItem(p, "arguments")) {
+            v = cJSON_GetObjectItem(a, "name");
+            if (!cJSON_IsString(v)) continue;
+            if (adds(&b, "  argument: ") != 0 ||
+                adds(&b, v->valuestring) != 0) goto oom;
+            if (cJSON_IsTrue(cJSON_GetObjectItem(a, "required")) &&
+                adds(&b, " (required)") != 0) goto oom;
+            v = cJSON_GetObjectItem(a, "description");
+            if (cJSON_IsString(v) &&
+                (adds(&b, " - ") != 0 || adds(&b, v->valuestring) != 0))
+                goto oom;
+            if (adds(&b, "\n") != 0) goto oom;
+        }
+        if (adds(&b, "\n") != 0) goto oom;
+    }
+    if (b.len == 0 && adds(&b, "(no prompts)\n") != 0) goto oom;
+    if (b.len > MCP_OUT_MAX) {
+        b.len = MCP_OUT_MAX;
+        b.p[b.len] = '\0';
+        if (adds(&b, "\n[output truncated]\n") != 0) goto oom;
+    }
+    cJSON_Delete(all);
+    *is_err = 0;
+    return b.p;
+oom:
+    buf_free(&b);
+    cJSON_Delete(all);
+    return NULL;
+}
+
+static char *mcp_prompts_get(struct server *s, const char *name,
+                             cJSON *arguments, int *is_err)
+{
+    cJSON     *params, *res, *msg, *role, *dup;
+    struct buf b;
+
+    params = cJSON_CreateObject();
+    if (params == NULL) return NULL;
+    cJSON_AddStringToObject(params, "name", name);
+    if (cJSON_IsObject(arguments)) {
+        dup = cJSON_Duplicate(arguments, 1);
+        if (dup != NULL) cJSON_AddItemToObject(params, "arguments", dup);
+    }
+    res = rpc(s, "prompts/get", params, relay_timeout);
+    if (res == NULL) return mcp_srv_error(s);
+    if (buf_init(&b) != 0) {
+        cJSON_Delete(res);
+        return NULL;
+    }
+    cJSON_ArrayForEach(msg, cJSON_GetObjectItem(res, "messages")) {
+        role = cJSON_GetObjectItem(msg, "role");
+        if (adds(&b, cJSON_IsString(role) ? role->valuestring : "user") != 0 ||
+            adds(&b, ": ") != 0 ||
+            add_content(&b, cJSON_GetObjectItem(msg, "content")) != 0 ||
+            adds(&b, "\n") != 0)
+            goto oom;
+    }
+    if (b.len == 0 && adds(&b, "(no messages)\n") != 0) goto oom;
+    if (b.len > MCP_OUT_MAX) {
+        b.len = MCP_OUT_MAX;
+        b.p[b.len] = '\0';
+        if (adds(&b, "\n[output truncated]\n") != 0) goto oom;
+    }
+    cJSON_Delete(res);
+    *is_err = 0;
+    return b.p;
+oom:
+    buf_free(&b);
+    cJSON_Delete(res);
+    return NULL;
+}
+
+static char *call_feature(int i, cJSON *input, int *is_err)
+{
+    struct mtool  *t = &mtools[i];
+    struct server *s = &servers[t->srv];
+    cJSON         *v, *args;
+
+    v = (input != NULL && cJSON_IsObject(input))
+        ? cJSON_GetObjectItem(input, "uri") : NULL;
+    if (t->kind == MTOOL_RESOURCES) {
+        if (cJSON_IsString(v) && *v->valuestring != '\0')
+            return mcp_resources_read(s, v->valuestring, is_err);
+        return mcp_resources_list(s, is_err);
+    }
+    v = (input != NULL && cJSON_IsObject(input))
+        ? cJSON_GetObjectItem(input, "name") : NULL;
+    args = (input != NULL && cJSON_IsObject(input))
+        ? cJSON_GetObjectItem(input, "arguments") : NULL;
+    if (cJSON_IsString(v) && *v->valuestring != '\0')
+        return mcp_prompts_get(s, v->valuestring, args, is_err);
+    return mcp_prompts_list(s, is_err);
+}
+
 char *mcp_call(int i, cJSON *input, int *is_err)
 {
     struct mtool  *t = &mtools[i];
@@ -1290,6 +1650,7 @@ char *mcp_call(int i, cJSON *input, int *is_err)
     char           msg[320], *p;
 
     *is_err = 1;
+    if (t->kind != MTOOL_CALL) return call_feature(i, input, is_err);
 
     params = cJSON_CreateObject();
     if (params == NULL) return NULL;

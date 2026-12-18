@@ -637,19 +637,30 @@ TLS: an `https://` server is reached through a relay that has, named by
 "token": "..." }` is shorthand for the `Authorization: Bearer` one. Both apply
 to HTTP servers only.
 
-Tools are the only thing gork asks a server for. The client also declares the
-`resources`, `prompts` and `sampling` capabilities in `initialize`, and answers
-those requests when a server makes one. MCP defines resources and prompts as
-*server* features -- a client asks for them; nothing in the spec has a server
-ask a client -- so what gork answers here is its own extension, from what it
-already holds: `resources/list` is the entries of the working directory,
-`resources/read` returns one of them through the same confinement the file
-tools use, `prompts/list` is the two built-ins (`gork.code_review` and
-`gork.summarize`) plus every skill as `gork.skill.<name>`, whose text is that
-skill's `SKILL.md`, and `sampling/createMessage` -- the one direction the spec
-does define -- runs the server's messages through gork's own model and returns
-the reply, which is a real API call at the user's expense. Non-text tool
-output (images, audio) is replaced by a note.
+Tools are the main thing gork asks a server for. Each server whose
+`initialize` result advertises `resources` gets a `mcp__<server>__resources`
+tool, and one that advertises `prompts` gets `mcp__<server>__prompts`: with no
+arguments the first calls `resources/list` (every page) and prints the
+resources' URIs, names, MIME types and descriptions, and with `{"uri": ...}` it
+calls `resources/read` and returns the text (a binary `blob` is named, not
+dumped). The prompts tool lists `prompts/list` when called without a name, and
+with `{"name": ..., "arguments": {...}}` it calls `prompts/get` and returns the
+prompt's messages. Both tools go through the usual approval, like any MCP
+call, and their output is capped at 64 KiB like a tool's.
+
+The client also declares the `resources`, `prompts` and `sampling`
+capabilities in `initialize`, and answers those requests when a server makes
+one. MCP defines resources and prompts as *server* features -- a client asks
+for them; nothing in the spec has a server ask a client -- so what gork answers
+here is its own extension, from what it already holds: `resources/list` is the
+entries of the working directory, `resources/read` returns one of them through
+the same confinement the file tools use, `prompts/list` is the two built-ins
+(`gork.code_review` and `gork.summarize`) plus every skill as
+`gork.skill.<name>`, whose text is that skill's `SKILL.md`, and
+`sampling/createMessage` -- the one direction the spec does define -- runs the
+server's messages through gork's own model and returns the reply, which is a
+real API call at the user's expense. Non-text tool output (images, audio) is
+replaced by a note.
 
 ### Tools
 
@@ -701,11 +712,13 @@ interrupt it too.
   ask unless the server was started with `--a2a --trust`; there is no
   `input-required` round trip for a client to answer one, so the choice is per
   server, not per call.
-- **MCP resources and prompts run backwards from the spec.** MCP has no
-  server-to-client `resources/list` or `prompts/list`; gork answers them anyway
-  (see [MCP servers](#mcp-servers)), and a server that asks gets gork's files
-  and skills rather than its own. `sampling/createMessage` is the legitimate
-  one, and it costs a real API call.
+- **MCP's server-to-client resources and prompts are gork's extension.** MCP
+  has no server-to-client `resources/list` or `prompts/list`; gork answers them
+  anyway (see [MCP servers](#mcp-servers)), and a server that asks gets gork's
+  files and skills rather than its own. A server's own resources and prompts
+  are reached by the model through the `mcp__<server>__resources` and
+  `mcp__<server>__prompts` tools. `sampling/createMessage` is the legitimate
+  direction, and it costs a real API call.
 - **The TUI is only partly covered by the test suites.** They drive the
   trust prompt, approvals, Esc, a pasted block, the reply arriving as it
   streams, `/effort`, `/save`, `/load`, `/resume`, `/compact`, `/new` and

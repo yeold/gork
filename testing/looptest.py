@@ -701,6 +701,8 @@ def check_mcp():
                                       "command": sys.executable,
                                       "args": [FAKEMCP]},
                         "tools": ["fail"]},
+                "nocaps": {"command": sys.executable, "args": [FAKEMCP],
+                           "env": {"FAKEMCP_CAPS": "none"}},
                 "fake": {"command": sys.executable, "args": [FAKEMCP]},
                 "off": {"command": sys.executable, "args": [FAKEMCP],
                         "disabled": True},
@@ -720,13 +722,17 @@ def check_mcp():
             "remote: gork has no TLS") in proc.stderr, proc.stderr
 
     names = [t["name"] for t in turns[0]["tools"]]
-    assert names[-2:] == ["mcp__fake__echo", "mcp__fake__fail"], names
+    for n in ("mcp__fake__echo", "mcp__fake__fail",
+              "mcp__fake__resources", "mcp__fake__prompts"):
+        assert n in names, names
     assert not [n for n in names if n.startswith("mcp__off")], names
     assert [n for n in names if n.startswith("mcp__picky")] == \
-        ["mcp__picky__echo"], names
+        ["mcp__picky__echo", "mcp__picky__resources", "mcp__picky__prompts"], names
     assert [n for n in names if n.startswith("mcp__zed")] == \
-        ["mcp__zed__fail"], names
-    echo = turns[0]["tools"][-2]
+        ["mcp__zed__fail", "mcp__zed__resources", "mcp__zed__prompts"], names
+    assert [n for n in names if n.startswith("mcp__nocaps")] == \
+        ["mcp__nocaps__echo", "mcp__nocaps__fail"], names
+    echo = turns[0]["tools"][names.index("mcp__fake__echo")]
     assert echo["input_schema"]["required"] == ["text"], echo
 
     res = {r["tool_use_id"]: r for r in turns[1]["messages"][2]["content"]}
@@ -861,6 +867,65 @@ def check_mcp_client_features():
 
 
 # -------------------------------------------------------------- skills
+
+def check_mcp_server_features():
+    """gork asks a server for its own resources and prompts: the resources
+    tool lists them and reads one by URI, the prompts tool lists them and
+    gets one with arguments; capability-gated tools are already checked in
+    check_mcp (a server without them gets neither)."""
+    turns = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.0"
+
+        def do_POST(self):
+            turns.append(json.loads(self.rfile.read(int(self.headers["content-length"]))))
+            if len(turns) == 1:
+                reply(self, {"id": "m1", "stop_reason": "tool_use", "content": [
+                    {"type": "tool_use", "id": "t0",
+                     "name": "mcp__fake__resources",
+                     "input": {"uri": "file:///workspace/test.txt"}},
+                    {"type": "tool_use", "id": "t1",
+                     "name": "mcp__fake__resources", "input": {}},
+                    {"type": "tool_use", "id": "t2",
+                     "name": "mcp__fake__prompts",
+                     "input": {"name": "gork.code_review",
+                               "arguments": {"diff": "@@ -1 +1 @@"}}},
+                    {"type": "tool_use", "id": "t3",
+                     "name": "mcp__fake__prompts", "input": {}}]})
+            else:
+                reply(self, {"id": "m2", "stop_reason": "end_turn",
+                             "content": [{"type": "text", "text": "done"}]})
+
+        def log_message(self, *a):
+            pass
+
+    with tempfile.TemporaryDirectory() as home:
+        os.makedirs(os.path.join(home, ".gork"))
+        with open(os.path.join(home, ".gork", "mcp.json"), "w") as f:
+            json.dump({"mcpServers": {"fake": {
+                "command": sys.executable, "args": [FAKEMCP]}}}, f)
+        srv = serve(H, 8107)
+        try:
+            proc = run_gork(8107, "go", HOME=home)
+        finally:
+            srv.shutdown()
+
+    assert proc.returncode == 0, f"exit {proc.returncode}: {proc.stderr}"
+    res = {r["tool_use_id"]: r for r in turns[1]["messages"][2]["content"]}
+    for k in ("t0", "t1", "t2", "t3"):
+        assert not res[k].get("is_error"), res[k]
+    assert "Fake content for Test file" in res["t0"]["content"], res["t0"]
+    assert ("file:///workspace/test.txt" in res["t1"]["content"] and
+            "Test file" in res["t1"]["content"] and
+            "A test file" in res["t1"]["content"]), res["t1"]
+    assert ("Review the following code changes" in res["t2"]["content"] and
+            "@@ -1 +1 @@" in res["t2"]["content"]), res["t2"]
+    assert ("gork.code_review" in res["t3"]["content"] and
+            "gork.summarize" in res["t3"]["content"] and
+            "diff (required)" in res["t3"]["content"]), res["t3"]
+    print("ok: mcp server resources and prompts")
+
 
 def check_skills():
     """Skills from the project and ~/.gork/skills are indexed in the system
@@ -2594,6 +2659,7 @@ run(check_trust, "TUI")
 run(check_skills)
 run(check_mcp, "MCP")
 run(check_mcp_client_features, "MCP")
+run(check_mcp_server_features, "MCP")
 run(check_mcp_http, "MCP")
 run(check_config)
 run(check_chunked)

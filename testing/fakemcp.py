@@ -22,6 +22,7 @@ def note(text):
 slow = None
 FEATURES = bool(os.environ.get("FAKEMCP_FEATURES"))    # ask gork for its client features
 FEATURES_WORK = os.environ.get("FAKEMCP_WORK")         # the workspace to name in a read
+CAPS = os.environ.get("FAKEMCP_CAPS", "resources,prompts").split(",")
 TOOLS = [
     {"name": "echo", "description": "Echo text back.",
      "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}},
@@ -94,9 +95,14 @@ def handle(msg):
         send({"jsonrpc": "2.0", "method": "notifications/message",
               "params": {"level": "info", "data": "hello"}})
         send({"jsonrpc": "2.0", "id": "p1", "method": "ping"})
+        caps = {"tools": {}}
+        if "resources" in CAPS:
+            caps["resources"] = {}
+        if "prompts" in CAPS:
+            caps["prompts"] = {}
         send({"jsonrpc": "2.0", "id": mid, "result": {
             "protocolVersion": msg["params"]["protocolVersion"],
-            "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
+            "capabilities": caps,
             "serverInfo": {"name": "fakemcp", "version": "1"}}})
         if FEATURES:
             send({"jsonrpc": "2.0", "id": "f1", "method": "resources/list"})
@@ -131,16 +137,22 @@ def handle(msg):
         send({"jsonrpc": "2.0", "id": mid, "result": {"prompts": PROMPTS}})
     elif method == "prompts/get":
         name = msg.get("params", {}).get("name", "")
+        args = msg.get("params", {}).get("arguments") or {}
         messages = []
         if name == "gork.code_review":
-            messages.append({"role": "user", "content": {"type": "text",
-                "text": "Review the following code changes. Focus on correctness, "
-                "security, performance, and maintainability. Be specific about "
-                "issues found and suggest improvements.\n\n{{diff}}"}})
+            text = ("Review the following code changes. Focus on correctness, "
+                    "security, performance, and maintainability. Be specific about "
+                    "issues found and suggest improvements.\n\n{{diff}}")
         elif name == "gork.summarize":
+            text = ("Summarize the following text concisely, preserving key points "
+                    "and decisions:\n\n{{text}}")
+        else:
+            text = None
+        if text is not None:
+            for k, v in args.items():
+                text = text.replace("{{" + str(k) + "}}", str(v))
             messages.append({"role": "user", "content": {"type": "text",
-                "text": "Summarize the following text concisely, preserving key points "
-                "and decisions:\n\n{{text}}"}})
+                                                          "text": text}})
         send({"jsonrpc": "2.0", "id": mid, "result": {"messages": messages}})
     elif method == "sampling/createMessage":
         # Echo back a simple response
