@@ -37,7 +37,7 @@ runs on, and where to download it.
 ## Features at a glance
 
 - **Strict ANSI C89 / ISO C90**: ~9,700 lines of portable C in the six main files (a few thousand more across the per-system ports), a ~120 KB stripped binary, no C99, no threads, no OpenSSL/TLS library required on the target machine.
-- **Runs across four decades of hardware and OSes**: 16-bit real-mode MS-DOS (8086, 640 KB RAM) and 32-bit DOS (DJGPP), Windows 1.0 to 11 and NT 3.1+, early Linux (kernel 1.0, Slackware, Debian), FreeBSD/NetBSD/OpenBSD/DragonFly/MidnightBSD, commercial Unix (SunOS 4, Solaris, illumos, AIX, HP-UX, SVR4), NeXTSTEP/OPENSTEP, OS/2 Warp, BeOS, Haiku, QNX, Minix 2 & 3, Plan 9 (9front), GNU/Hurd, macOS (PowerPC Tiger to Apple silicon), classic Mac OS on 68k, bare-metal UEFI (`x86-64` and `arm64`, with its own built-in TCP/IP stack when firmware lacks one), and the barebox and GRUB boot loaders (as a command, on that stack).
+- **Runs across four decades of hardware and OSes**: 16-bit real-mode MS-DOS (8086, 640 KB RAM) and 32-bit DOS (DJGPP), Windows 1.0 to 11 and NT 3.1+, early Linux (kernel 1.0, Slackware, Debian), FreeBSD/NetBSD/OpenBSD/DragonFly/MidnightBSD, commercial Unix (SunOS 4, Solaris, illumos, AIX, HP-UX, Tru64, SVR4), NeXTSTEP/OPENSTEP, OS/2 Warp, BeOS, Haiku, QNX, Minix 2 & 3, Plan 9 (9front), GNU/Hurd, macOS (PowerPC Tiger to Apple silicon), classic Mac OS on 68k, bare-metal UEFI (`x86-64` and `arm64`, with its own built-in TCP/IP stack when firmware lacks one), and the barebox and GRUB boot loaders (as a command, on that stack).
 - **Full agentic coding workflow**: local tools for reading, creating and editing files (`read_file`, `write_file`, `edit_file`), directory listing (`list_dir`), shell command execution (`run_command`), project rules (`GORK.md`), `SKILL.md` skills (compatible with Claude Code and Cline), and **Model Context Protocol (MCP)** servers over stdio and streamable HTTP.
 - **Interactive curses TUI & batch CLI**: full-screen terminal chat interface with tool approval prompts, directory trust, context window tracking and auto-compaction (`/compact`), or scriptable one-shot batch mode.
 - **Agent Client Protocol (ACP)**: `./gork --acp` makes gork the agent an editor drives over JSON-RPC 2.0 on stdin/stdout -- streamed text, tool-call cards and approval prompts in the editor's own chat pane, no terminal involved.
@@ -90,6 +90,7 @@ of `testing/looptest.py`.
 | illumos | OpenSolaris build 134 (2010, gcc 3.4.3) | OmniOS r151058, with the system curses or ncurses | |
 | AIX | AIX PS/2 1.3 (1992, MetaWare High C), in 86Box, over loopback only | 4.3.3 on POWER (gcc 2.8.1), in QEMU's 40p | AIX 5L and later: untested |
 | HP-UX | 10.20 (1996) on PA-RISC, cross-compiled with gcc 12.4, assembled and linked on HP-UX | 11i v1 (11.11) | 11i v2 and v3: untested |
+| Tru64 UNIX | 5.1B (Rev 2650) on Alpha, in the ES40 emulator, with the system cc (Compaq C 6.5) and curses: batch mode, TUI and MCP on stdio | | 5.0 and older: untested |
 | Minix | 2.0.4 (2001, ACK), with its own TCP/IP | 3.3.0 (clang 3.4) | |
 | NeXTSTEP | NeXTSTEP 3.3 for Intel (1995), with ncurses 4.2, in 86Box, over loopback only | OPENSTEP 4.2 (NeXT cc 744.13, gcc 2.7.2.1) | The 68k machines: untested |
 | OS/2 | Warp 3 Connect (1995), with EMX 0.9d (gcc 2.8.1) and PDCurses 3.4 | Warp 4.52 | eComStation, ArcaOS: untested |

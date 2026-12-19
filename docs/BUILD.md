@@ -34,6 +34,7 @@ of their own:
 - [QNX](build/qnx.md)
 - [SunOS 4](build/sunos4.md)
 - [System V Release 4.0](build/svr4.md)
+- [Tru64 UNIX](build/tru64.md) (5.1B on Alpha, in the ES40 emulator)
 - [UEFI](build/uefi.md) (`gork.efi`, no operating system)
 - [Windows (native)](build/windows.md)
 
