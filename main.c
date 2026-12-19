@@ -185,7 +185,7 @@ const char *VERSION_STR = VERSION;
 /* DOS (DJGPP) has 8.3 file names: no leading dot, one extension.  Windows
    gets the same names: COMMAND.COM on Windows 98 cannot copy to a name
    that starts with a dot, and Explorer will not create one. */
-#ifdef GORK_NO_FORK
+#if defined(GORK_NO_FORK) && !defined(GORK_UNIX_NAMING)
 #define DOT_GORK  "_gork"
 #define CONF_NAME "gork.cnf"
 #else
@@ -227,7 +227,7 @@ const char *VERSION_STR = VERSION;
 #define tui_poll_abort()           0
 #endif
 
-#ifdef GORK_NO_FORK
+#if defined(GORK_NO_FORK) && !defined(GORK_UNIX_NAMING)
 #define ALLOW_SEP ";"           /* ':' belongs to the drive letter */
 /* Text mode for the files the model reads and writes: it sees and sends
    bare newlines, the files keep their CR LF. */
@@ -425,7 +425,7 @@ static char  cfg_path[PATH_MAX];        /* the file cfg_file came from */
 /* Where messages tell the user to put a setting.  DOS and Windows have no
    `~`, and the file is not where a Unix user would look, so there
    load_config() puts the full path here. */
-#ifdef GORK_NO_FORK
+#if defined(GORK_NO_FORK) && !defined(GORK_UNIX_NAMING)
 static char  conf_hint[PATH_MAX] = CONF_NAME;
 #else
 static const char conf_hint[] = "~/" CONF_NAME;
@@ -492,7 +492,7 @@ static int load_config(void)
     } else if (home != NULL &&
                join(path, sizeof path, home, "/" CONF_NAME) == 0) {
         named = NULL;
-#ifdef GORK_NO_FORK
+#if defined(GORK_NO_FORK) && !defined(GORK_UNIX_NAMING)
         strcpy(conf_hint, path);
 #endif
     } else {
@@ -692,7 +692,7 @@ static const char *confine(const char *path, char *out, int writing)
             base = path;
         } else {
             n = (base == path) ? 1 : (size_t) (base - path);   /* "/x" -> "/" */
-#if defined(GORK_NO_FORK) || defined(GORK_EMX)
+#if (defined(GORK_NO_FORK) && !defined(GORK_UNIX_NAMING)) || defined(GORK_EMX)
             if (path[n - 1] == ':') n++;    /* "c:/x" -> "c:/", "fs0:/x" too */
 #endif
             if (n >= sizeof dir) return "path too long";
@@ -735,7 +735,7 @@ static const char *save_file(const char *real, const char *data, size_t n)
 
     if (strlen(real) + 11 >= sizeof tmp) return "path too long";
     strcpy(tmp, real);
-#if defined(GORK_NO_FORK) || defined(GORK_EMX)
+#if (defined(GORK_NO_FORK) && !defined(GORK_UNIX_NAMING)) || defined(GORK_EMX)
     {   /* DOS has one extension only, and so has a FAT disk under Windows
            NT 3.1 or OS/2: NAME.EXT is written as NAME.g$$ */
         char *dot = strrchr(tmp, '.'), *sl = strrchr(tmp, '/');
@@ -1200,6 +1200,16 @@ const struct conn *a2a_global_conn;     /* for A2A tasks */
  * (ssh, ftp, sudo) still work, and the interrupt key -- Esc in the TUI, see
  * tui_suspend(), Ctrl-C in batch mode -- hits the command, not gork.
  */
+#ifdef GORK_NO_RUN
+/* Mac, KolibriOS and Nugget have no shell to run a command with: the tool
+   is never offered, so this is only what the tool table needs to name. */
+static char *tool_run_command(cJSON *input, int *is_err)
+{
+    (void) input;
+    *is_err = 1;
+    return kstrdup("error: run_command is not available in this build");
+}
+#else
 #ifdef GORK_NO_FORK
 /* DOS runs one program at a time, so there is no pipe to read while the
    command runs: its output goes to a temporary file, and there is no
@@ -1458,6 +1468,7 @@ fail:
     return kstrdup(msg);
 }
 #endif
+#endif /* !GORK_NO_RUN */
 
 static int cmp_names(const void *a, const void *b)
 {
@@ -1863,6 +1874,9 @@ static int approved(const char *call_id, const char *name, int ask,
     char *detail;
 
     if (aborted) return 0;
+#ifdef GORK_NO_TUI
+    (void) name;                /* tui_confirm() is a stub, and no editor */
+#endif
 #ifndef GORK_NO_FORK
     /* An editor is watching, not a terminal: ask it, and its allow_always
        is gork's remembered `a`.  The ask names the tool_call card it is
@@ -3568,7 +3582,7 @@ static const char *acp_run(void *v, const char *text)
 #endif /* !GORK_NO_FORK */
 
 #ifndef GORK_BARE
-#if defined(GORK_NO_FORK) || defined(GORK_EMX)
+#if (defined(GORK_NO_FORK) && !defined(GORK_UNIX_NAMING)) || defined(GORK_EMX)
 #define SESSION_FILE DOT_GORK "/session.jsn"
 #else
 #define SESSION_FILE DOT_GORK "/session.json"

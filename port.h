@@ -73,6 +73,24 @@
 #define GORK_NO_RUN
 #endif
 
+/* Nugget Linux 68K (uClinux on a Macintosh Plus/SE/Classic, 68000, no MMU,
+   uClibc-ng): the build passes -DGORK_NUGGET.  No fork, so one program at a
+   time, batch mode only and no run_command; it is still a Unix, so names,
+   paths and the config keep the Unix ones, not DOS's.  PATH_MAX 256: the
+   flat binary gets one contiguous power-of-two block for data, bss and
+   stack on a 4 MB machine, and 4096-byte path arrays came to ~60 KB;
+   256 keeps data+bss low enough for an 8 KB stack under 32 KB. */
+#ifdef GORK_NUGGET
+#define GORK_NO_FORK
+#define GORK_NO_TUI
+#define GORK_NO_MCP
+#define GORK_NO_ACP
+#define GORK_NO_RUN
+#define GORK_UNIX_NAMING
+#undef PATH_MAX
+#define PATH_MAX 256
+#endif
+
 #if defined(__MSDOS__) || defined(_WIN32)
 #define GORK_NO_FORK
 #endif

@@ -132,6 +132,7 @@ seven days old once more, on its own: stop such a build before its
 | `python3 testing/wintest.py [wine] gork.exe` | The legacy Windows programs: batch mode, and under Wine the TUI with `/save` and `/load` |
 | `python3 testing/dostest.py ZIP` | Either DOS zip on FreeDOS in QEMU: ten checks, the TUI among them |
 | `python3 testing/dosboxtest.py ZIP` | The 16-bit zip in DOSBox-X: two tool calls over the network on a 286, the TUI on an 8086 |
+| `python3 testing/nuggettest.py ZIP` | The Nugget Linux 68K flat binary: bFLT rev 4, GOT relocations, and data+bss+stack fitting a 32 KB block |
 | `sh testing/linuxtest.sh OUT` | Every Linux binary, under qemu-user |
 | `sh testing/vmcheck.sh GORK FAKEAPI [MCPSH]` | Batch checks with only a Bourne shell: on any system, inside a VM |
 | `python3 testing/uefitest.py ZIP FAKEAPI [MACHINE]` | gork from the UEFI shell in QEMU: under OVMF (`x64`), AAVMF (`aa64`), OVMF without its network stack (`x64-own`) or U-Boot (`uboot`); twelve checks |

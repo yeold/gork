@@ -27,6 +27,7 @@ of their own:
 - [HP-UX](build/hpux.md)
 - [KolibriOS](build/kolibrios.md)
 - [Minix](build/minix.md)
+- [Nugget Linux 68K](build/nugget.md) (Macintosh Plus/SE/Classic, no MMU, flat bFLT)
 - [NeXTSTEP and OPENSTEP](build/nextstep.md)
 - [OS/2](build/os2.md)
 - [Plan 9](build/plan9.md)
