@@ -39,12 +39,12 @@ vm_fetch() {
 # vm_mode: host or podman (or fail).
 vm_mode() {
     if [ -n "$VM_MODE" ]; then echo "$VM_MODE"; return; fi
-    if command -v qemu-system-x86_64 >/dev/null 2>&1; then
+    if command -v "${VM_QEMU_BIN:-qemu-system-x86_64}" >/dev/null 2>&1; then
         echo host
     elif command -v podman >/dev/null 2>&1; then
         echo podman
     else
-        vm_die "neither qemu-system-x86_64 nor podman is installed"
+        vm_die "neither ${VM_QEMU_BIN:-qemu-system-x86_64} nor podman is installed"
     fi
 }
 
@@ -68,7 +68,7 @@ vm_qemu_start() {
     host)
         accel=""
         [ "$KVM" = 1 ] && [ -w /dev/kvm ] && accel="-enable-kvm -cpu max"
-        setsid qemu-system-x86_64 $accel "$@" >"$work/qemu.log" 2>&1 </dev/null &
+        setsid "${VM_QEMU_BIN:-qemu-system-x86_64}" $accel "$@" >"$work/qemu.log" 2>&1 </dev/null &
         echo $! > "$work/qemu.pid"
         ;;
     podman)
@@ -77,11 +77,23 @@ vm_qemu_start() {
         [ "$KVM" = 1 ] && [ -w /dev/kvm ] && dev="--device /dev/kvm"
         accel=""
         [ "$KVM" = 1 ] && [ -w /dev/kvm ] && accel="-enable-kvm -cpu max"
-        # rewrite absolute paths under $work to /vm
-        set -- $accel $(printf '%s\n' "$@" | sed "s|$work|/vm|g")
+        # rewrite absolute paths under $work to /vm; one argument per line,
+        # then split on newlines only, so arguments with spaces survive
+        nl='
+'
+        accel2=$accel
+        for a in "$@"; do
+            a=$(printf '%s' "$a" | sed "s|$work|/vm|g")
+            accel2="$accel2$nl$a"
+        done
+        oldifs=$IFS
+        IFS=$nl
+        # shellcheck disable=SC2086
+        set -- $accel2
+        IFS=$oldifs
         podman rm -f "gork-vm-$name" >/dev/null 2>&1
         podman run -d --name "gork-vm-$name" $dev -v "$work:/vm:z" \
-            "$VM_IMAGE" qemu-system-x86_64 "$@" >/dev/null
+            "$VM_IMAGE" "${VM_QEMU_BIN:-qemu-system-x86_64}" "$@" >/dev/null
         ;;
     esac
 }

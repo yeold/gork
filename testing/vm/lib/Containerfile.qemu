@@ -1,8 +1,12 @@
-# The emulator image for the testing/vm/ scripts that need qemu-system-x86_64.
+# The emulator image for the testing/vm/ scripts.
 # Debian's QEMU, on a minimal base; python3 is the HTTP server the guest
 # fetches its files from (testing/vm/lib/vm.sh vm_httpd_start).
+#   qemu-system-x86: 9front, Minix, DOS/Windows...
+#   qemu-system-misc: m68k (Debian m68k, NetBSD virt68k), hppa (HP-UX)...
+#   qemu-system-sparc: SunOS 4
 FROM debian:bookworm-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      qemu-system-x86 python3 ca-certificates \
+      qemu-system-x86 qemu-system-misc qemu-system-sparc python3 \
+      ca-certificates \
  && rm -rf /var/lib/apt/lists/*
