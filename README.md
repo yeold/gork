@@ -126,7 +126,11 @@ checks included. The oldest Linux and BSD systems are compiled by hand.
 [docs/BUILD.md](docs/BUILD.md) has the instructions for every system
 here, [docs/TODO-OSES.md](docs/TODO-OSES.md) the ones still to try, and
 [docs/TODO-REAL.md](docs/TODO-REAL.md) the ones that have only met an
-emulator and want a run on real hardware.
+emulator and want a run on real hardware. ZealOS, the TempleOS fork with
+a TCP/IP stack, is not a gork build: a small HolyC client in
+[zealos/](zealos/) speaks the same Messages API and runs the same
+`read_file`, `write_file` and `list_dir` tools
+([docs/build/zealos.md](docs/build/zealos.md)).
 
 ## Packages
 

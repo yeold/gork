@@ -28,6 +28,7 @@ are made.
 | [nt3crt.c](../nt3crt.c) | What `gorknt3.exe` needs to use `crtdll.dll` |
 | [configure.ac](../configure.ac), [Makefile.am](../Makefile.am) | Build: curses detection, compiler flags, sources; the TUI, MCP, ACP and A2A are opt-in (`--enable-*`) |
 | [matrix-bridge/](../matrix-bridge/) | A Python bot (not built, not part of the binary) that bridges Matrix rooms to a running `gork --a2a` |
+| [zealos/](../zealos/) | The ZealOS client, a HolyC program (not built, not part of gork): speaks the Messages API over ZealOS's own TCP stack and runs `read_file`, `write_file` and `list_dir` |
 | [cJSON/](../cJSON/) | Vendored JSON parser |
 | [docs/BUILD.md](BUILD.md) | Build instructions per operating system; the systems built by hand have their own guide in [docs/build/](build/) |
 | [testing/](../testing/) | Fakes and checks; [docs/TODO-VMS.md](TODO-VMS.md) is the plan for scripts that rebuild the test VMs |
@@ -185,6 +186,12 @@ the resolver against a fake API on the host
 library, as `barebox/libc.c` is for barebox: the SDK lacks `opendir`,
 `realpath`, `getcwd` and `putenv`, its `getenv` is a stub, and its `open`
 reports a missing file as `EACCES`.
+
+`testing/zealostest.py [--iso ISO]` is not a gork build: `zealos/GORK.HC`
+is a HolyC client for ZealOS, and the script patches the ZealOS live CD
+(`testing/redsea.py`) with it, builds a RedSea data disk for the guest's
+C: drive, boots the CD in QEMU against `fakeapi.c` and checks the tool
+round trip and the text reply (docs/build/zealos.md).
 
 `bsdbuild.sh [OUT] [WORK]` cross-builds the FreeBSD, NetBSD and OpenBSD
 packages on Linux with clang, against sysroots unpacked from each

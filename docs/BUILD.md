@@ -37,6 +37,7 @@ of their own:
 - [Tru64 UNIX](build/tru64.md) (5.1B on Alpha, in the ES40 emulator)
 - [UEFI](build/uefi.md) (`gork.efi`, no operating system)
 - [Windows (native)](build/windows.md)
+- [ZealOS](build/zealos.md) (a HolyC client, not a gork build)
 
 ## Everywhere
 

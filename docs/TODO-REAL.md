@@ -84,6 +84,12 @@ the LAN, reached through the emulator's NAT.
 |---|---|---|
 | `gork.kex`, batch mode and TUI | The 2026-11-06 nightly LiveCD in QEMU 10, an RTL8139 on QEMU's user network; fake API on the host at 10.0.2.2, and a tool round trip reading a file off the guest's own disk (`testing/kostest.py`), in batch mode and in the `console.obj` window | Real hardware: a real network card, KolibriOS's own drivers for it, a relay across a real network rather than QEMU's slirp, and a disk that is not a FAT image under `mtools`. The window's geometry was measured from QEMU's screen dumps, so a real card's and a real font's sizes are unproven |
 
+## ZealOS
+
+| System | Tried in | Unproven |
+|---|---|---|
+| `zealos/GORK.HC` (a HolyC client, not a gork build), batch | The 2026-12-08 BIOS release in QEMU (q35, AHCI, PCnet) against a fake API on the host: DHCP, a tool_use round trip (`list_dir`, `write_file`, `read_file`, a `run_command` the client does not have) and the text reply, on a RedSea data disk (`testing/zealostest.py`) | Real hardware and a real NIC; Shrine; gork-relay across a network; a real model; a writable system disk other than a second RedSea disk |
+
 ## gork-relay
 
 | Part | Tried in | Unproven |
