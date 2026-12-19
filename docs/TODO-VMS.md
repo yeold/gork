@@ -4,10 +4,15 @@ Every system in the README table that was tried in an emulator ran in a
 VM set up by hand on one machine. The scripts that drive those VMs exist,
 but outside this repository and tied to that machine: fixed paths, a
 private podman store, and container images built there without a
-`Containerfile` kept. Only [testing/oldvm.sh](../testing/oldvm.sh)
-(Debian 1.3) can be rebuilt from here. The aim: one directory per VM,
-under `testing/vm/<os>/`, so that someone else can set up the same
-environment on their own machine and run the same checks.
+`Containerfile` kept. [testing/oldvm.sh](../testing/oldvm.sh) (Debian 1.3)
+can be rebuilt, and so can the 9front one: `testing/vm/9front/`
+(fetch, up, provision, README). The aim: one directory per VM, under
+`testing/vm/<os>/`, so that someone else can set up the same environment
+on their own machine and run the same checks, with the generic helpers in
+`testing/vm/lib/`: `vm.sh` (fetch with sha256, host QEMU or podman with
+`Containerfile.qemu`, detach, HTTP server for the guest), `ser.py`
+(serial socket to a log and an input FIFO) and `rc.py` (run one rc line on
+that console and print its output).
 
 ## What each VM directory needs
 
@@ -33,7 +38,7 @@ generic and can be shared from `testing/vm/lib/`.
 
 | VM | Emulator | Install |
 |---|---|---|
-| 9front | QEMU x86-64 | Ready-made qcow2 from 9front.org: fully scriptable |
+| 9front | QEMU x86-64 | **Done**: [testing/vm/9front/](../testing/vm/9front/README.md) — ready-made qcow2 from 9front.org (sha256 pinned), serial console, hget over 10.0.2.2, pcc build and vmcheck.sh all pass |
 | NetBSD 11.0 virt68k | QEMU m68k `virt` | sysinst over the serial line: scriptable |
 | Debian m68k | QEMU `q800` | Ready-made image: scriptable |
 | Dell Unix SVR4 | QEMU (install), 86Box (network) | Floppy swaps through the QEMU monitor: scriptable; the WD8013 driver setup is a few commands |

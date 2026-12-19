@@ -1,0 +1,8 @@
+# The emulator image for the testing/vm/ scripts that need qemu-system-x86_64.
+# Debian's QEMU, on a minimal base; python3 is the HTTP server the guest
+# fetches its files from (testing/vm/lib/vm.sh vm_httpd_start).
+FROM debian:bookworm-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      qemu-system-x86 python3 ca-certificates \
+ && rm -rf /var/lib/apt/lists/*

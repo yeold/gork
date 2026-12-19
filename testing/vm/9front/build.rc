@@ -1,0 +1,11 @@
+mkdir -p /usr/glenda/w
+cd /usr/glenda/w
+hget http://10.0.2.2:8000/gsrc.tar > gsrc.tar
+tar xf gsrc.tar
+for(f in main relay mcp notui plan9 cJSON/cJSON){
+	echo '==' $f
+	pcc -DGORK_PLAN9 -DGORK_MCP -DGORK_NO_ACP -DGORK_NO_A2A -D_POSIX_SOURCE -D_BSD_EXTENSION -D_SUSV2_SOURCE -D_C99_SNPRINTF_EXTENSION -c $f.c >[2=1] | sed 25q
+}
+pcc -o gork main.6 relay.6 mcp.6 notui.6 plan9.6 cJSON.6 >[2=1] | sed 30q
+ls -l gork
+./gork --version

@@ -1,0 +1,7 @@
+# Build the fake API in the guest and run testing/vmcheck.sh under APE's
+# psh (it needs /bin/sh and HOME, which plain rc does not have).
+cd /usr/glenda/w
+pcc -DGORK_PLAN9 -D_POSIX_SOURCE -D_BSD_EXTENSION -D_SUSV2_SOURCE -D_C99_SNPRINTF_EXTENSION -o fakeapi testing/fakeapi.c >[2=1] | grep -v 'used and not set|set and not used|listening'
+ls -l fakeapi
+ape/psh -c 'cd /usr/glenda/w && HOME=/usr/glenda/w/home sh testing/vmcheck.sh ./gork ./fakeapi ./testing/mcp.sh'
+echo VMCHECK $status
