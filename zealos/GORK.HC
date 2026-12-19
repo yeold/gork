@@ -26,6 +26,8 @@ if (gork_dir)
 
 U8  *gork_host       = "10.0.2.2";
 I64  gork_port       = 8099;
+U8  *gork_path       = "/v1/messages"; /* OpenRouter's is /api/v1/messages */
+U8  *gork_http_host  = NULL;           /* Host: header; NULL = gork_host */
 U8  *gork_model      = "claude-sonnet-4-5";
 U8  *gork_key        = "sk-zealos";
 I64  gork_max_tokens = 1024;
@@ -319,11 +321,13 @@ U8 *GorkPost(U8 *body, U8 **base)
 {
     CTCPSocket         *tcp;
     CSocketAddressIPV4 *addr;
-    U8                 *head, *resp, *p;
+    U8                 *head, *resp, *p, *hh;
     I64                 n, total = 0, cap = 262144;
     U32                 ip;
 
     *base = NULL;
+    hh = gork_http_host;
+    if (!hh) hh = gork_host;
     if (!IPV4AddressParse(gork_host, &ip)) {
         "gork: bad host \"%s\"\n", gork_host;
         return NULL;
@@ -345,8 +349,8 @@ U8 *GorkPost(U8 *body, U8 **base)
         return NULL;
     }
     Free(addr);
-    head = MStrPrint("POST /v1/messages HTTP/1.0\r\n"
-                     "Host: %s:%d\r\n"
+    head = MStrPrint("POST %s HTTP/1.0\r\n"
+                     "Host: %s\r\n"
                      "User-Agent: gork-holyc\r\n"
                      "X-Title: gork-holyc\r\n"
                      "Content-Type: application/json\r\n"
@@ -354,7 +358,7 @@ U8 *GorkPost(U8 *body, U8 **base)
                      "x-api-key: %s\r\n"
                      "Content-Length: %d\r\n"
                      "Connection: close\r\n\r\n",
-                     gork_host, gork_port, gork_key, StrLen(body));
+                     gork_path, hh, gork_key, StrLen(body));
     if (TCPSocketSendString(tcp, head) < 0 ||
         TCPSocketSendString(tcp, body) < 0) {
         "gork: send failed\n";

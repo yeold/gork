@@ -41,8 +41,12 @@ it up on the way: on one vCPU under TCG that takes one to three minutes,
 with the PCnet driver's NetLog window (`PCNET INIT ...`) partway through.
 `Gork` takes the task and, optionally, the relay's host and port; the
 globals at the top of the file set the defaults: `gork_host` (10.0.2.2),
-`gork_port` (8099), `gork_model`, `gork_key`, `gork_max_tokens`. It asks
-for a DHCP address when the stack has none (`NetConfigure`).
+`gork_port` (8099), `gork_model`, `gork_key`, `gork_max_tokens`,
+`gork_path` (`/v1/messages`; OpenRouter's Anthropic endpoint is
+`/api/v1/messages`) and `gork_http_host` (the `Host:` header; `NULL`
+sends `gork_host`). It asks for a DHCP address when the stack has none
+(`NetConfigure`). Through `gork-relay` on a host's 10.0.2.2:8444, set
+`gork_path`, `gork_http_host` and `gork_key` for the upstream API.
 
 Drive letters matter on ZealOS: the live CD is T:, a second ATA disk is
 C: and is not mounted at boot -- call `MountAHCIAuto;`, then `Cd("C:/")`.
@@ -70,10 +74,13 @@ is on the data disk image. Needs `qemu-system-x86_64` (or `$GORK_QEMU`),
 `$GORK_VM/zealos/ZealOS-PublicDomain-BIOS-*.iso` (from
 <https://github.com/Zeal-Operating-System/ZealOS/releases>).
 
-Checked 2026-12-19 on the 2026-12-08 BIOS release (QEMU, q35, PCnet,
-`testing/fakeapi.c`): a tool_use round trip and the fake API's text reply,
-in batch mode. Not tried: Shrine, real hardware, a real NIC, gork-relay
-over a network and a real model.
+Checked 2026-12-19 on the 2026-12-08 BIOS release (QEMU, q35, PCnet):
+`testing/fakeapi.c` (a tool_use round trip and the fake API's text reply),
+and a real model -- `deepseek/deepseek-v4.1-flash-1214` on OpenRouter
+through `gork-relay` on the host (`gork_path = "/api/v1/messages"`,
+`gork_http_host = "openrouter.ai"`; the model called list_dir and
+read_file and reported a file's contents). Not tried: Shrine, real
+hardware, a real NIC, an Anthropic key straight to api.anthropic.com.
 
 ## HolyC notes
 

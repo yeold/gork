@@ -88,7 +88,7 @@ the LAN, reached through the emulator's NAT.
 
 | System | Tried in | Unproven |
 |---|---|---|
-| `zealos/GORK.HC` (a HolyC client, not a gork build), batch | The 2026-12-08 BIOS release in QEMU (q35, AHCI, PCnet) against a fake API on the host: DHCP, a tool_use round trip (`list_dir`, `write_file`, `read_file`, a `run_command` the client does not have) and the text reply, on a RedSea data disk (`testing/zealostest.py`) | Real hardware and a real NIC; Shrine; gork-relay across a network; a real model; a writable system disk other than a second RedSea disk |
+| `zealos/GORK.HC` (a HolyC client, not a gork build), batch | The 2026-12-08 BIOS release in QEMU (q35, AHCI, PCnet) against a fake API on the host: DHCP, a tool_use round trip (`list_dir`, `write_file`, `read_file`, a `run_command` the client does not have) and the text reply, on a RedSea data disk (`testing/zealostest.py`); and a real model, `deepseek/deepseek-v4.1-flash-1214` on OpenRouter through `gork-relay` on the host, calling `list_dir` and `read_file` | Real hardware and a real NIC; Shrine; a writable system disk other than a second RedSea disk |
 
 ## gork-relay
 
