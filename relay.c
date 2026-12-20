@@ -180,6 +180,10 @@ static int install_alarm(void) {
   sa.sa_handler = on_alarm;
   sigemptyset(&sa.sa_mask);
   sa.sa_flags = 0; /* no SA_RESTART: we want EINTR */
+#ifdef SA_INTERRUPT
+  /* SunOS 4 and other old BSDs restart a system call by default */
+  sa.sa_flags = SA_INTERRUPT;
+#endif
   if (sigaction(SIGALRM, &sa, (struct sigaction *)0) != 0) {
     perror("sigaction");
     return -1;
