@@ -32,16 +32,16 @@ GORK_VM=~/.cache/gork-vm testing/vm/m68k/provision.sh   # autologin, deps, build
   boots normally: the serial console is then a root bash (driven through
   the FIFO by `../lib/sh.py`).
 - Network comes up by DHCP from the VM's own configuration.  `gcc`,
-  `make` and `python3` were already in the image; `libncurses-dev` and
-  `wget` come from apt (Debian's sid archive over the user network).
+  `make` and `python3` were already in the image; `libncurses-dev`,
+  `wget`, `autoconf` and `automake` come from apt (Debian's sid archive
+  over the user network).
   `linux-image-*` is pulled in as a dependency and its postinst fails on
   the q800; the kernel is the one QEMU loads, so provision.sh removes those
   packages (`dpkg --remove`) after the install.
-- The tree is tarred from the working copy (no `gork` binary, no `*.o`),
-  served on the host's 127.0.0.1:8000 (guest 10.0.2.2:8000) and fetched
-  with `wget`.  `touch aclocal.m4 configure Makefile.in` first: in a
-  checkout those generated files are older than `configure.ac`, and make
-  would try to run autoconf (not installed).  Then `./configure
+- The tree is tarred from the working copy (no `gork` binary, no `*.o`,
+  no generated autotools files), served on the host's 127.0.0.1:8000
+  (guest 10.0.2.2:8000) and fetched with `wget`.  The generated files are
+  not in the repository, so `autoreconf -i` first.  Then `./configure
   --enable-tui --enable-mcp --enable-acp && make -j2` (about 3 minutes),
   `cc -O -o fakeapi testing/fakeapi.c`, `sh testing/vmcheck.sh ./gork
   ./fakeapi ./testing/mcp.sh` and, python3 being there, `python3

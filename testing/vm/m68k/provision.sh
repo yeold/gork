@@ -36,7 +36,7 @@ if [ ! -f "$W/.autologin" ]; then
     echo ok > "$W/.autologin"
 fi
 
-if [ ! -S "$W/ser.sock" ]; then
+if ! S 'echo up' 30 >/dev/null 2>&1; then
     echo "== boot"
     "$here/up.sh"
 fi
@@ -51,24 +51,25 @@ fi
 echo "== packages"
 S 'command -v gcc make wget python3; python3 --version' 60 || true
 S 'apt-get update' 1200
-S 'DEBIAN_FRONTEND=noninteractive apt-get install -y gcc make libncurses-dev wget || true' 3600
+S 'DEBIAN_FRONTEND=noninteractive apt-get install -y gcc make libncurses-dev wget autoconf automake || true' 3600
 # linux-image-* (pulled in as a dependency) fails its postinst on the q800;
 # the kernel comes from -kernel, so drop it and check what we need is there.
-S 'dpkg --remove linux-image-m68k linux-image-7.3.9+deb14-m68k >/dev/null 2>&1 || true; dpkg --audit; command -v gcc make' 300
+S 'dpkg --remove linux-image-m68k linux-image-7.3.9+deb14-m68k >/dev/null 2>&1 || true; dpkg --audit; command -v gcc make autoreconf' 300
 
 echo "== source and build"
 if [ -n "${VM_TARBALL:-}" ]; then
     cp "$VM_TARBALL" "$W/xfer/gsrc.tar"
 else
     tar -C "$repo" -cf "$W/xfer/gsrc.tar" --exclude=.git --exclude=out \
-        --exclude='*.o' --exclude=__pycache__ --exclude=./gork .
+        --exclude='*.o' --exclude=__pycache__ --exclude=./gork \
+        --exclude=./configure --exclude=./aclocal.m4 \
+        --exclude=./Makefile.in --exclude=./Makefile .
 fi
 vm_httpd_start "$W"
 sleep 1
-S 'mkdir -p /root/w && cd /root/w && wget -qO- http://10.0.2.2:8000/gsrc.tar | tar x && rm -f gork && ls configure' 300
-# the tree's generated files are older than configure.ac in a checkout;
-# touch them so make does not try to run autoconf
-S 'cd /root/w && touch aclocal.m4 configure Makefile.in && ./configure --enable-tui --enable-mcp --enable-acp >/tmp/conf.log 2>&1 && make -j2 >/tmp/make.log 2>&1; tail -3 /tmp/make.log; ls -l gork' 1800
+S 'mkdir -p /root/w && cd /root/w && wget -qO- http://10.0.2.2:8000/gsrc.tar | tar x && ls main.c' 300
+# the generated autotools files are not in the repository: autoreconf
+S 'cd /root/w && autoreconf -i >/tmp/ar.log 2>&1 && ./configure --enable-tui --enable-mcp --enable-acp >/tmp/conf.log 2>&1 && make -j2 >/tmp/make.log 2>&1; tail -3 /tmp/make.log; ls -l gork' 1800
 
 echo "== checks"
 S 'cd /root/w && cc -O -o fakeapi testing/fakeapi.c && sh testing/vmcheck.sh ./gork ./fakeapi ./testing/mcp.sh' 900

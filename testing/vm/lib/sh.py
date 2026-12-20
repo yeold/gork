@@ -17,7 +17,12 @@ tmo = float(sys.argv[4]) if len(sys.argv) > 4 else 120.0
 
 tag = "@@E%d@@" % int(time.time() * 1000 % 1000000)
 start = os.path.getsize(log_path) if os.path.exists(log_path) else 0
-with open(fifo_path, "wb") as f:
+try:
+    fd = os.open(fifo_path, os.O_WRONLY | os.O_NONBLOCK)
+except OSError:
+    sys.stderr.write("sh.py: no reader on %s: is the VM running?\n" % fifo_path)
+    sys.exit(2)
+with os.fdopen(fd, "wb") as f:
     f.write((cmd + "; echo " + tag[:3] + "''" + tag[3:] + " $?\r").encode())
 t0 = time.time()
 b = ""

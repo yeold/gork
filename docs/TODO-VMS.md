@@ -5,15 +5,19 @@ VM set up by hand on one machine. The scripts that drive those VMs exist,
 but outside this repository and tied to that machine: fixed paths, a
 private podman store, and container images built there without a
 `Containerfile` kept. [testing/oldvm.sh](../testing/oldvm.sh) (Debian 1.3)
-can be rebuilt, and so can the 9front one (`testing/vm/9front/`) and
-Debian m68k (`testing/vm/m68k/`): each has fetch.sh, up.sh, provision.sh
-and a README. The aim: one directory per VM, under `testing/vm/<os>/`, so
-that someone else can set up the same environment on their own machine
-and run the same checks, with the generic helpers in `testing/vm/lib/`:
-`vm.sh` (fetch with sha256, host QEMU or podman with `Containerfile.qemu`,
+can be rebuilt, and so can 9front (`testing/vm/9front/`), Debian m68k
+(`testing/vm/m68k/`) and NetBSD 11.0 virt68k
+(`testing/vm/netbsd-virt68k/`): each has fetch.sh, up.sh, provision.sh
+and a README (the NetBSD one also install.py, which drives sysinst).
+The aim: one directory per VM, under `testing/vm/<os>/`, so that someone
+else can set up the same environment on their own machine and run the
+same checks, with the generic helpers in `testing/vm/lib/`: `vm.sh`
+(fetch with sha256, host QEMU or podman with `Containerfile.qemu`,
 detach, HTTP server for the guest), `ser.py` (serial socket to a log and
 an input FIFO), `rc.py` (run one rc line on a Plan 9 serial console and
-print its output) and `sh.py` (the same for an sh/bash serial console).
+print its output), `sh.py` (the same for an sh/bash serial console),
+`screen.py` (what a VT100 shows for a stream of escape sequences) and
+`expect.py` (wait for text on that screen, then type: curses installers).
 
 ## What each VM directory needs
 
@@ -40,7 +44,7 @@ generic and can be shared from `testing/vm/lib/`.
 | VM | Emulator | Install |
 |---|---|---|
 | 9front | QEMU x86-64 | **Done**: [testing/vm/9front/](../testing/vm/9front/README.md) — ready-made qcow2 from 9front.org (sha256 pinned), serial console, hget over 10.0.2.2, pcc build and vmcheck.sh all pass |
-| NetBSD 11.0 virt68k | QEMU m68k `virt` | sysinst over the serial line: scriptable |
+| NetBSD 11.0 virt68k | QEMU m68k `virt` | **Done**: [testing/vm/netbsd-virt68k/](../testing/vm/netbsd-virt68k/README.md) — sysinst driven by install.py over the serial line, sets over HTTP from the host, hand build (no autoconf in the sets), vmcheck.sh passes |
 | Debian m68k | QEMU `q800` | **Done**: [testing/vm/m68k/](../testing/vm/m68k/README.md) — ready VM from cdimage.debian.org (sha256 pinned), rescue boot installs a ttyS0 root autologin, apt gets gcc/make/libncurses-dev, native build, vmcheck.sh and looptest.py pass |
 | Dell Unix SVR4 | QEMU (install), 86Box (network) | Floppy swaps through the QEMU monitor: scriptable; the WD8013 driver setup is a few commands |
 | AIX 4.3.3 | Patched QEMU 3.0 (`40p`), from the archive.org item `aix433_qemu` | Ready-made image: scriptable, once the patched QEMU builds from source |
