@@ -48,9 +48,11 @@ GORK_VM=~/.cache/gork-vm testing/vm/m68k/provision.sh   # autologin, deps, build
   testing/looptest.py ./gork` (TUI checks included, in the pseudo-terminal
   the suite makes).
 
-Checked 2026-12-19 from a fresh work directory (podman QEMU, TCG): rescue
-boot, autologin boot, DHCP, apt, build (gork 457924 bytes, TUI+MCP+ACP),
-vmcheck.sh all checks passed, looptest.py all checks passed.
+Checked from a fresh work directory (podman QEMU, TCG): 2026-12-19 the
+rescue boot, autologin boot, DHCP, apt, build (gork 457924 bytes,
+TUI+MCP+ACP), vmcheck.sh and looptest.py all passed; 2026-12-20 again
+end to end with the `autoreconf -i` path (autoconf/automake from apt, no
+generated files in the tarball), vmcheck.sh and looptest.py all passed.
 
 To stop: `podman rm -f gork-vm-m68k` (or kill `$W/qemu.pid` on a host with
 QEMU).
