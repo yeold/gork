@@ -6,9 +6,12 @@ but outside this repository and tied to that machine: fixed paths, a
 private podman store, and container images built there without a
 `Containerfile` kept. [testing/oldvm.sh](../testing/oldvm.sh) (Debian 1.3)
 can be rebuilt, and so can 9front (`testing/vm/9front/`), Debian m68k
-(`testing/vm/m68k/`) and NetBSD 11.0 virt68k
-(`testing/vm/netbsd-virt68k/`): each has fetch.sh, up.sh, provision.sh
-and a README (the NetBSD one also install.py, which drives sysinst).
+(`testing/vm/m68k/`), NetBSD 11.0 virt68k
+(`testing/vm/netbsd-virt68k/`) and SunOS 4.1.4
+(`testing/vm/sunos4/`): each has fetch.sh, up.sh, provision.sh
+and a README (the NetBSD one also install.py, which drives sysinst; the
+SunOS 4 one install.py and mon.py, which drive suninstall and the SS-5
+PROM over the serial line).
 The aim: one directory per VM, under `testing/vm/<os>/`, so that someone
 else can set up the same environment on their own machine and run the
 same checks, with the generic helpers in `testing/vm/lib/`: `vm.sh`
@@ -49,7 +52,7 @@ generic and can be shared from `testing/vm/lib/`.
 | Dell Unix SVR4 | QEMU (install), 86Box (network) | Floppy swaps through the QEMU monitor: scriptable; the WD8013 driver setup is a few commands |
 | AIX 4.3.3 | Patched QEMU 3.0 (`40p`), from the archive.org item `aix433_qemu` | Ready-made image: scriptable, once the patched QEMU builds from source |
 | HP-UX 10.20 and 11.11 | QEMU `B160L` | Serial installer: scriptable, slow |
-| SunOS 4.1.4 | QEMU SPARCstation 5 | Serial installer and PROM commands: scriptable |
+| SunOS 4.1.4 | QEMU SPARCstation 5 | **Done**: [testing/vm/sunos4/](../testing/vm/sunos4/README.md) — SS-5 with the real PROM (`ss5.bin`), suninstall driven by install.py over ttya, gcc 2.95.3/make/mawk/ncurses built in the guest, vmcheck.sh passes; `up.sh` retries the occasional SS-5 boot stall after `dump on sd0b` |
 | Minix 2.0.4 | QEMU | Floppy and serial: scriptable |
 | QNX 6.2.1 | QEMU | Graphical installer: notes |
 | BeOS R5 | QEMU | Graphical, with a patched driver: notes |

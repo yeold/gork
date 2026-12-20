@@ -4,9 +4,11 @@
 #   qemu-system-x86: 9front, Minix, DOS/Windows...
 #   qemu-system-misc: m68k (Debian m68k, NetBSD virt68k), hppa (HP-UX)...
 #   qemu-system-sparc: SunOS 4
+# qemu-utils: qemu-img (create the VM disks); genisoimage: ISOs to send
+# files to guests that have no network path in (SunOS: hsfs CD).
 FROM debian:bookworm-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      qemu-system-x86 qemu-system-misc qemu-system-sparc python3 \
-      ca-certificates \
+      qemu-system-x86 qemu-system-misc qemu-system-sparc qemu-utils \
+      genisoimage python3 ca-certificates \
  && rm -rf /var/lib/apt/lists/*

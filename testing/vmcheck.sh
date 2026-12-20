@@ -40,7 +40,7 @@ echo old >abcdefghijkl.c
 ln -s sub lnk 2>/dev/null
 LOG=$T/f/fakeapi.log
 
-if "$G" --version | grep -q gork; then ok "--version"; else fail "--version"; fi
+if "$G" --version | grep gork >/dev/null; then ok "--version"; else fail "--version"; fi
 out=`"$G" hello 2>&1`
 case $out in *PONG*) ok "a reply" ;; *) fail "a reply: $out" ;; esac
 
@@ -61,7 +61,7 @@ s=`date +%s 2>/dev/null`
 GORK_ALLOW_RUN=1 "$G" t1 >/dev/null 2>&1
 e=`date +%s 2>/dev/null`
 if has 'timed out after 20 s, killed' $LOG; then ok "run_command timeout"; else fail "run_command timeout"; fi
-if ps -ax 2>/dev/null | grep -v grep | grep -q 'sleep 100'; then
+if ps -ax 2>/dev/null | grep -v grep | grep 'sleep 100' >/dev/null; then
     fail "the timed-out command is gone"
 else
     ok "the timed-out command is gone"

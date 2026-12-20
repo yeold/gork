@@ -30,7 +30,7 @@ gmake && gmake install
 Then gork, by hand, with `sunos4.c`:
 
 ```sh
-for f in main relay tui mcp sunos4 cJSON/cJSON; do
+for f in main relay serline tui mcp acp sunos4 cJSON/cJSON; do
     gcc -O -DGORK_TUI -DGORK_MCP -I/usr/local/include -I/usr/local/include/ncurses -c $f.c
 done
 gcc -o gork *.o -L/usr/local/lib -lncurses -lm
