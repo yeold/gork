@@ -23,10 +23,11 @@ Programs there get a fixed amount of memory: without the first `chmem`
 the compiler runs out on `main.c`, and without the last one gork does in
 the TUI. Batch mode, the TUI and MCP (over HTTP, and on stdio with a
 server written in `sh`) work, tested in QEMU. Without `select`, Esc does
-not stop a reply that is under way (the timeout still does), and a
-command cannot be interrupted. Names on its file system stop at 14
-characters, so gork writes a file through a temporary file called
-`.gork-tmp` beside it.
+not stop a reply that is under way (the timeout still does), a command
+cannot be interrupted, and ACP is not built (`GORK_NO_ACP`). Names on
+its file system stop at 14 characters, so gork writes a file through a
+temporary file called `.gork-tmp` beside it. The QEMU recipe is in
+`testing/vm/minix2/`.
 
 **Minix 3.3.0.** The base system has make and curses but no compiler.
 Install `clang` and `binutils` from the 3.3.0 package set (`pkgin`, or

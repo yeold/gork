@@ -147,7 +147,7 @@ int tcsetpgrp(int fd, pid_t pgrp)
 
 /* Minix curses writes to stdout, which the TUI points at its capture
    file: for each update stdout's descriptor becomes the terminal's. */
-static int term_fd = 1, no_delay;
+static int term_fd = 1, no_delay, wait_ms = -1;
 
 WINDOW *m2_newterm(char *type, FILE *out, FILE *in)
 {
@@ -212,6 +212,13 @@ void m2_nodelay(int on)
     no_delay = on;
 }
 
+/* curses' timeout(): getch() waits ms milliseconds (0: poll at once) and
+   returns ERR if nothing came; -1 waits for a key, as does the default. */
+void timeout(int ms)
+{
+    wait_ms = ms;
+}
+
 void flushinp(void)
 {
     tcflush(0, TCIFLUSH);
@@ -250,9 +257,19 @@ static int key_byte(int min, int tenths)
    lone Esc is 27. */
 int m2_getch(void)
 {
-    int c, n = 0;
+    int c, n = 0, w;
 
-    c = key_byte(no_delay ? 0 : 1, 0);
+    w = wait_ms;
+    if (w < 0 && no_delay) w = 0;
+    if (w < 0)
+        c = key_byte(1, 0);             /* block for a key */
+    else if (w == 0)
+        c = key_byte(0, 0);             /* poll */
+    else {
+        w = (w + 99) / 100;             /* tenths of a second */
+        if (w > 25) w = 25;
+        c = key_byte(0, w);
+    }
     if (c != 27)
         return c < 0 ? ERR : c;
     c = key_byte(0, 1);                 /* the rest of a key comes at once */

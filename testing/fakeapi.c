@@ -12,8 +12,23 @@
  * against it.
  */
 #include <sys/types.h>
+#if defined(__minix) && defined(__ACK__)
+/* Minix 2 has no BSD sockets: listen on /dev/tcp with the TCP server's
+   ioctls, the way tcpd does (open, NWIOSTCPCONF, NWIOTCPLISTEN; the same
+   descriptor is then the connection). */
+#define FAKE_MINIX2
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/ioctl.h>
+#include <net/hton.h>
+#include <net/netlib.h>
+#include <net/gen/in.h>
+#include <net/gen/tcp.h>
+#include <net/gen/tcp_io.h>
+#else
 #include <sys/socket.h>
 #include <netinet/in.h>
+#endif
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -49,7 +64,7 @@ static const char tools_reply[] =
 "{\"type\":\"tool_use\",\"id\":\"t1\",\"name\":\"list_dir\",\"input\":{\"path\":\".\"}},"
 "{\"type\":\"tool_use\",\"id\":\"t2\",\"name\":\"write_file\",\"input\":{\"path\":\"out.txt\",\"content\":\"a\\nb\\n\"}},"
 "{\"type\":\"tool_use\",\"id\":\"t3\",\"name\":\"read_file\",\"input\":{\"path\":\"out.txt\"}},"
-"{\"type\":\"tool_use\",\"id\":\"t4\",\"name\":\"run_command\",\"input\":{\"command\":\"uname -a\"}}],"
+"{\"type\":\"tool_use\",\"id\":\"t4\",\"name\":\"run_command\",\"input\":{\"command\":\"echo ok\"}}],"
 "\"usage\":{\"input_tokens\":1000,\"output_tokens\":20}}";
 
 static const char text_reply[] =
@@ -70,76 +85,118 @@ static int turn_is(const char *body, const char *turn)
     return strstr(body, pat) != NULL;
 }
 
+/* One HTTP request on a connected descriptor, then close it. */
+static void serve(int c)
+{
+    int         n, len, want;
+    char       *body, *p, head[256];
+    const char *rep, *last, *u;
+    FILE       *log;
+    int         i;
+
+    len = 0;
+    want = -1;
+    body = NULL;
+    while (len < (int) sizeof req - 1) {
+        n = read(c, req + len, sizeof req - 1 - len);
+        if (n <= 0) break;
+        len += n;
+        req[len] = '\0';
+        if (body == NULL && (p = strstr(req, "\r\n\r\n")) != NULL) {
+            body = p + 4;
+            p = strstr(req, "Content-Length:");
+            if (p == NULL) p = strstr(req, "content-length:");
+            want = p != NULL ? atoi(p + 15) : 0;
+        }
+        if (body != NULL && len - (body - req) >= want) break;
+    }
+    if (body == NULL) body = req + len;
+    log = fopen("fakeapi.log", "a");
+    if (log != NULL) { fputs(body, log); fputs("\n", log); fclose(log); }
+    /* The last user turn: the TUI sends the whole conversation. */
+    last = body;
+    while ((u = strstr(last + 1, "\"role\":\"user\"")) != NULL)
+        last = u;
+    rep = text_reply;
+    if (strstr(last, "tool_result") == NULL) {
+        if (strstr(last, "\"content\":\"go") != NULL ||
+            strstr(last, "\"text\":\"go") != NULL)
+            rep = tools_reply;
+        else if (turn_is(last, "esc"))
+            rep = esc_reply;
+        else if (turn_is(last, "slow"))
+            sleep(30);
+        for (i = 0; one_call[i].turn != NULL; i++)
+            if (turn_is(last, one_call[i].turn))
+                rep = one_call[i].reply;
+    }
+    sprintf(head, "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n"
+                  "Content-Length: %d\r\nConnection: close\r\n\r\n",
+            (int) strlen(rep));
+    write(c, head, strlen(head));
+    write(c, rep, strlen(rep));
+    close(c);
+}
+
 int main(int argc, char **argv)
 {
-    struct sockaddr_in sa;
-    int                s, c, n, len, want, one = 1;
-    char              *body, *p, head[256];
-    const char        *rep, *last, *u;
-    FILE              *log;
-    int                i;
+    int s, c, port = argc > 1 ? atoi(argv[1]) : 8099;
 
     signal(SIGPIPE, SIG_IGN);   /* a client that gave up must not end us */
-    memset(&sa, 0, sizeof sa);
-    sa.sin_family = AF_INET;
-    sa.sin_port = htons(argc > 1 ? atoi(argv[1]) : 8099);
-    sa.sin_addr.s_addr = htonl(0x7f000001L);
-    s = socket(AF_INET, SOCK_STREAM, 0);
-    if (s < 0) { perror("socket"); return 1; }
-#ifdef SO_REUSEADDR
-    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (char *) &one, sizeof one);
-#endif
-    if (bind(s, (struct sockaddr *) &sa, sizeof sa) < 0) {
-        /* Plan 9's APE binds only the wildcard address */
-        sa.sin_addr.s_addr = htonl(INADDR_ANY);
-        if (bind(s, (struct sockaddr *) &sa, sizeof sa) < 0) { perror("bind"); return 1; }
-        fprintf(stderr, "fakeapi: listening on all addresses\n");
-    }
-    if (listen(s, 5) < 0) { perror("listen"); return 1; }
+#ifdef FAKE_MINIX2
     for (;;) {
-        c = accept(s, (struct sockaddr *) 0, 0);
-        if (c < 0) { perror("accept"); continue; }
-        len = 0;
-        want = -1;
-        body = NULL;
-        while (len < (int) sizeof req - 1) {
-            n = read(c, req + len, sizeof req - 1 - len);
-            if (n <= 0) break;
-            len += n;
-            req[len] = '\0';
-            if (body == NULL && (p = strstr(req, "\r\n\r\n")) != NULL) {
-                body = p + 4;
-                p = strstr(req, "Content-Length:");
-                if (p == NULL) p = strstr(req, "content-length:");
-                want = p != NULL ? atoi(p + 15) : 0;
-            }
-            if (body != NULL && len - (body - req) >= want) break;
+        nwio_tcpconf_t conf;
+        nwio_tcpopt_t  opt;
+        nwio_tcpcl_t   cl;
+
+        s = open(TCP_DEVICE, O_RDWR);
+        if (s < 0) { perror(TCP_DEVICE); sleep(1); continue; }
+        memset(&conf, 0, sizeof conf);
+        conf.nwtc_flags = NWTC_LP_SET | NWTC_UNSET_RA | NWTC_UNSET_RP;
+        conf.nwtc_locport = htons((tcpport_t) port);
+        memset(&opt, 0, sizeof opt);
+        opt.nwto_flags = NWTO_DEL_RST;
+        if (ioctl(s, NWIOSTCPCONF, &conf) < 0 ||
+            ioctl(s, NWIOSTCPOPT, &opt) < 0) {
+            perror("fakeapi: /dev/tcp");
+            close(s);
+            return 1;
         }
-        if (body == NULL) body = req + len;
-        log = fopen("fakeapi.log", "a");
-        if (log != NULL) { fputs(body, log); fputs("\n", log); fclose(log); }
-        /* The last user turn: the TUI sends the whole conversation. */
-        last = body;
-        while ((u = strstr(last + 1, "\"role\":\"user\"")) != NULL)
-            last = u;
-        rep = text_reply;
-        if (strstr(last, "tool_result") == NULL) {
-            if (strstr(last, "\"content\":\"go") != NULL ||
-                strstr(last, "\"text\":\"go") != NULL)
-                rep = tools_reply;
-            else if (turn_is(last, "esc"))
-                rep = esc_reply;
-            else if (turn_is(last, "slow"))
-                sleep(30);
-            for (i = 0; one_call[i].turn != NULL; i++)
-                if (turn_is(last, one_call[i].turn))
-                    rep = one_call[i].reply;
+        memset(&cl, 0, sizeof cl);
+        if (ioctl(s, NWIOTCPLISTEN, &cl) < 0) {
+            perror("NWIOTCPLISTEN");
+            close(s);
+            sleep(1);
+            continue;
         }
-        sprintf(head, "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n"
-                      "Content-Length: %d\r\nConnection: close\r\n\r\n",
-                (int) strlen(rep));
-        write(c, head, strlen(head));
-        write(c, rep, strlen(rep));
-        close(c);
+        serve(s);               /* the listening descriptor is the connection */
     }
+#else
+    {
+        struct sockaddr_in sa;
+        int                one = 1;
+
+        memset(&sa, 0, sizeof sa);
+        sa.sin_family = AF_INET;
+        sa.sin_port = htons(port);
+        sa.sin_addr.s_addr = htonl(0x7f000001L);
+        s = socket(AF_INET, SOCK_STREAM, 0);
+        if (s < 0) { perror("socket"); return 1; }
+#ifdef SO_REUSEADDR
+        setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (char *) &one, sizeof one);
+#endif
+        if (bind(s, (struct sockaddr *) &sa, sizeof sa) < 0) {
+            /* Plan 9's APE binds only the wildcard address */
+            sa.sin_addr.s_addr = htonl(INADDR_ANY);
+            if (bind(s, (struct sockaddr *) &sa, sizeof sa) < 0) { perror("bind"); return 1; }
+            fprintf(stderr, "fakeapi: listening on all addresses\n");
+        }
+        if (listen(s, 5) < 0) { perror("listen"); return 1; }
+        for (;;) {
+            c = accept(s, (struct sockaddr *) 0, 0);
+            if (c < 0) { perror("accept"); continue; }
+            serve(c);
+        }
+    }
+#endif
 }

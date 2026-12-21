@@ -23,6 +23,7 @@ int     m2_refresh(void);
 int     m2_endwin(void);
 int     m2_getch(void);
 void    m2_nodelay(int on);
+void    timeout(int ms);        /* curses' timeout(): -1 block, 0 poll, ms wait */
 int     waddnstr(WINDOW *w, char *s, int n);
 int     hline(int ch, int n);
 void    flushinp(void);

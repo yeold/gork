@@ -120,6 +120,7 @@ char *realpath(const char *path, char *out);
 #if defined(__minix) && defined(__ACK__)
 #define GORK_MINIX2
 #define GORK_NO_SELECT
+#define GORK_NO_ACP     /* acp.c needs select */
 #include <signal.h>
 char *realpath(const char *path, char *out);
 int   mkstemp(char *tmpl);

@@ -53,7 +53,7 @@ generic and can be shared from `testing/vm/lib/`.
 | AIX 4.3.3 | Patched QEMU 3.0 (`40p`), from the archive.org item `aix433_qemu` | Ready-made image: scriptable, once the patched QEMU builds from source |
 | HP-UX 10.20 and 11.11 | QEMU `B160L` | Serial installer: scriptable, slow |
 | SunOS 4.1.4 | QEMU SPARCstation 5 | **Done**: [testing/vm/sunos4/](../testing/vm/sunos4/README.md) — SS-5 with the real PROM (`ss5.bin`), suninstall driven by install.py over ttya, gcc 2.95.3/make/mawk/ncurses built in the guest, vmcheck.sh passes; `up.sh` retries the occasional SS-5 boot stall after `dump on sd0b` |
-| Minix 2.0.4 | QEMU | Floppy and serial: scriptable |
+| Minix 2.0.4 | QEMU | **Done**: [testing/vm/minix2/](../testing/vm/minix2/README.md) — stock i386 2.0.4 sets installed from scratch by install.py on the VGA console (read back from VGA memory at the CRTC start, typed with sendkey), TAZ sets as raw disks, ACK build, fakeapi on /dev/tcp, vmcheck.sh passes |
 | QNX 6.2.1 | QEMU | Graphical installer: notes |
 | BeOS R5 | QEMU | Graphical, with a patched driver: notes |
 | OS/2 Warp 3 and 4.52 | QEMU | Graphical, with CONFIG.SYS changes: notes |
