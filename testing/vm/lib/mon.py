@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""mon.py WORKDIR CMD... | mon.py WORKDIR -k TEXT: QEMU monitor command, or
-type TEXT on the Sun keyboard (sendkey; \\n = ret).
+"""mon.py WORKDIR CMD... | mon.py WORKDIR -k TEXT: a QEMU monitor command,
+or TEXT typed on the guest keyboard through the monitor (sendkey; \\n is
+Enter).
 
-The SS-5 PROM resets its NVRAM on every QEMU start and reads the Sun
-keyboard until input-device is switched to ttya; sendkey is how the PROM
-console is driven before the serial console takes over.
+For guests whose console cannot be read from a serial line but can be
+typed into: the SunOS 4 PROM before input-device is ttya, and the Minix 2
+VGA console.  mon.py uses the monitor socket $WORKDIR/mon.sock.
 """
 import os, socket, sys, time
 
@@ -19,7 +20,7 @@ def cmd(c):
 K = {' ': 'spc', '\n': 'ret', '-': 'minus', '=': 'equal', '/': 'slash',
      '.': 'dot', ',': 'comma', ';': 'semicolon', "'": 'apostrophe',
      '\\': 'backslash', '`': 'grave_accent', '[': 'bracket_left',
-     ']': 'bracket_right'}
+     ']': 'bracket_right', '\t': 'tab'}
 S = {'!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', '&': '7',
      '*': '8', '(': '9', ')': '0', '_': 'minus', '+': 'equal', '?': 'slash',
      '>': 'dot', '<': 'comma', ':': 'semicolon', '"': 'apostrophe',

@@ -168,7 +168,7 @@ EOF
     podman) cdp=/vm/x.iso ;;
     *)      cdp=$W/x.iso ;;
     esac
-    python3 "$here/mon.py" "$W" change cdrom "$cdp" >/dev/null
+    python3 "$here/../lib/mon.py" "$W" change cdrom "$cdp" >/dev/null
     S 'mkdir /cdrom' 30 >/dev/null 2>&1 || true
     S '/etc/mount -r -t hsfs /dev/sr0 /cdrom || true' 30 >/dev/null
     S 'ls /cdrom' 30

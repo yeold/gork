@@ -10,5 +10,5 @@ FROM debian:bookworm-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       qemu-system-x86 qemu-system-misc qemu-system-sparc qemu-utils \
-      genisoimage python3 ca-certificates \
+      genisoimage python3 ca-certificates p7zip-full libfdt1 ncompress \
  && rm -rf /var/lib/apt/lists/*

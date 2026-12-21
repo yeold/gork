@@ -89,10 +89,10 @@ while :; do
     # and reset
     wait_ok "$W/ser.log" 'ok' 120 || ok=0
     if [ "$ok" = 1 ]; then
-        python3 "$here/mon.py" "$W" -k 'setenv input-device ttya\n'
+        python3 "$here/../lib/mon.py" "$W" -k 'setenv input-device ttya\n'
         sleep 1
         mark=$(wc -c < "$W/ser.log")
-        python3 "$here/mon.py" "$W" -k 'reset\n'
+        python3 "$here/../lib/mon.py" "$W" -k 'reset\n'
         # ttya: the PROM comes up at "ok"; diag-switch? true would net-boot
         cat > "$W/boot.steps" <<EOF
 wait-raw ok ?\$
