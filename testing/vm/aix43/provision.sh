@@ -32,8 +32,8 @@ if [ -n "$TAR" ]; then
     cp "$TAR" "$W/xfer/gork/gsrc.tar"
 else
     tar -C "$repo" --format=v7 -cf "$W/xfer/gork/gsrc.tar" \
-        main.c relay.c relay.h mcp.c mcp.h tui.c tui.h notui.c port.h \
-        cJSON/cJSON.c cJSON/cJSON.h
+        main.c relay.c relay.h mcp.c mcp.h tui.c tui.h acp.c acp.h \
+        notui.c port.h cJSON/cJSON.c cJSON/cJSON.h
 fi
 cp "$repo/testing/vmcheck.sh" "$repo/testing/fakeapi.c" "$repo/testing/mcp.sh" \
     "$W/xfer/gork/testing/"
@@ -44,13 +44,19 @@ podman)
     podman run --rm -v "$W:/vm:z" "$VM_IMAGE" \
         genisoimage -quiet -r -o /vm/x.iso /vm/xfer/gork ;;
 esac
-python3 "$here/../lib/mon.py" "$W" change scsi0-cd2 /vm/x.iso >/dev/null
+case $(vm_mode) in
+host) cdi=$W/x.iso ;;
+podman) cdi=/vm/x.iso ;;
+esac
+python3 "$here/../lib/mon.py" "$W" change scsi0-cd2 "$cdi" >/dev/null
 
 echo "== unpack"
 S 'mkdir -p /w /cdrom; umount /cdrom 2>/dev/null; mount -v cdrfs -o ro /dev/cd0 /cdrom && cd /w && rm -rf src && mkdir src && cd src && tar xf /cdrom/gsrc.tar && cp -r /cdrom/testing . && ls'
 
 echo "== build (gcc 2.8.1, a few minutes)"
-S 'cd /w/src && PATH=/usr/local/bin:$PATH; export PATH; for f in main relay tui mcp cJSON/cJSON; do echo "== $f"; xgcc -O -c $f.c || exit 1; done; xgcc -o gork main.o relay.o tui.o mcp.o cJSON.o -lcurses -lm && ls -l gork && ./gork --version' 1800
+# no `exit 1` here: the commands run in root's login shell, and exiting it
+# logs the console out
+S 'cd /w/src && PATH=/usr/local/bin:$PATH; export PATH; ok=1; for f in main relay tui mcp acp cJSON/cJSON; do echo "== $f"; xgcc -O -c $f.c || { ok=0; break; }; done; if [ $ok = 1 ]; then xgcc -o gork main.o relay.o tui.o mcp.o acp.o cJSON.o -lcurses -lm && ls -l gork && ./gork --version; fi' 1800
 
 echo "== fakeapi"
 S 'cd /w/src && PATH=/usr/local/bin:$PATH; export PATH; xgcc -O -o fakeapi testing/fakeapi.c && ls -l fakeapi' 900

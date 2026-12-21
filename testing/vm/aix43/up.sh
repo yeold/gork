@@ -50,7 +50,7 @@ vm_qemu_start aix43 "$W" \
     -L "$D" -M 40p -m "${MEM:-128}" -bios "$D/q40pofw-serial.rom" \
     -serial unix:$W/ser.sock,server -monitor unix:$W/mon.sock,server,nowait \
     -vga none -nographic \
-    -drive file=$W/disk.qcow2,format=qcow2,if=ide,index=0 \
+    -hda "$W/disk.qcow2" \
     ${CD:+-cdrom $CD} \
     -device pcnet,netdev=ne -netdev user,id=ne,hostfwd=tcp::2334-:23
 
