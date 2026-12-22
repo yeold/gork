@@ -11,8 +11,8 @@ as `ntox86-ld`; `ln -s /usr/bin/ld /usr/bin/ntox86-ld`. Then gork, by
 hand:
 
 ```sh
-for f in main relay tui mcp cJSON/cJSON; do ntox86-gcc -O -DGORK_TUI -DGORK_MCP -c $f.c; done
-ntox86-gcc -o gork main.o relay.o tui.o mcp.o cJSON.o -lncurses -lsocket -lm
+for f in main relay tui mcp acp cJSON/cJSON; do ntox86-gcc -O -DGORK_TUI -DGORK_MCP -c $f.c; done
+ntox86-gcc -o gork main.o relay.o tui.o mcp.o acp.o cJSON.o -lncurses -lsocket -lm
 ```
 
 Batch mode, the TUI (in Photon's terminal) and MCP (over HTTP, and on

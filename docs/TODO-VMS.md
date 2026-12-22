@@ -7,8 +7,8 @@ private podman store, and container images built there without a
 `Containerfile` kept. [testing/oldvm.sh](../testing/oldvm.sh) (Debian 1.3)
 can be rebuilt, and so can 9front (`testing/vm/9front/`), Debian m68k
 (`testing/vm/m68k/`), NetBSD 11.0 virt68k
-(`testing/vm/netbsd-virt68k/`) and SunOS 4.1.4
-(`testing/vm/sunos4/`): each has fetch.sh, up.sh, provision.sh
+(`testing/vm/netbsd-virt68k/`), SunOS 4.1.4 (`testing/vm/sunos4/`) and
+QNX 6.2.1 (`testing/vm/qnx6/`): each has fetch.sh, up.sh, provision.sh
 and a README (the NetBSD one also install.py, which drives sysinst; the
 SunOS 4 one install.py and mon.py, which drive suninstall and the SS-5
 PROM over the serial line).
@@ -55,7 +55,7 @@ generic and can be shared from `testing/vm/lib/`.
 | HP-UX 11.11 | QEMU `B160L` | Serial installer: scriptable, slow |
 | SunOS 4.1.4 | QEMU SPARCstation 5 | **Done**: [testing/vm/sunos4/](../testing/vm/sunos4/README.md) — SS-5 with the real PROM (`ss5.bin`), suninstall driven by install.py over ttya, gcc 2.95.3/make/mawk/ncurses built in the guest, vmcheck.sh passes; `up.sh` retries the occasional SS-5 boot stall after `dump on sd0b` |
 | Minix 2.0.4 | QEMU | **Done**: [testing/vm/minix2/](../testing/vm/minix2/README.md) — stock i386 2.0.4 sets installed from scratch by install.py on the VGA console (read back from VGA memory at the CRTC start, typed with sendkey), TAZ sets as raw disks, ACK build, fakeapi on /dev/tcp, vmcheck.sh passes |
-| QNX 6.2.1 | QEMU | Graphical installer: notes |
+| QNX 6.2.1 | QEMU | **Done**: [testing/vm/qnx6/](../testing/vm/qnx6/README.md) — install CD, text installer driven over VGA with lib/vmcon.py, first-boot graphical video dialog clicked off Photon, text root login, rc.local NE2000/telnet, qpk dev tools from the CD, ntox86-gcc 2.95.3 build, vmcheck.sh passes |
 | BeOS R5 | QEMU | Graphical, with a patched driver: notes |
 | OS/2 Warp 3 and 4.52 | QEMU | Graphical, with CONFIG.SYS changes: notes |
 | OPENSTEP 4.2, NeXTSTEP 3.3 | 86Box | Graphical and floppy driven: notes |
