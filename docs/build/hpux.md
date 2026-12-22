@@ -56,8 +56,8 @@ echo '__main(){}' > m.c && cc -c m.c
 cc -o gork main.o relay.o tui.o mcp.o cJSON.o m.o -lcur_colr -lm
 ```
 
-The testing/vm/hpux10 recipe does all of this from the install CD to
-`testing/vmcheck.sh`; `testing/fakeapi.c` is cross-compiled the same way
+The testing/vm/hpux10 and testing/vm/hpux11 recipes do all of this from
+the install CDs to `testing/vmcheck.sh`; `testing/fakeapi.c` is cross-compiled the same way
 (it includes `<arpa/inet.h>` on `__hpux`, because gcc predefines
 `_XOPEN_SOURCE_EXTENDED`, which hides the `htons`/`htonl` macros in
 `netinet/in.h` and HP-UX 10.20's libc has no such symbols).
