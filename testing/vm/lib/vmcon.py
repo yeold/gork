@@ -41,6 +41,7 @@ class Console:
         self.sock = socket.socket(socket.AF_UNIX)
         self.sock.connect(os.path.join(work, "mon.sock"))
         self.sock.settimeout(2)
+        self.prompt_line = r"^[#*$] *$"   # Dell SVR4: r"^\S* # *$"
         time.sleep(0.2)
         self.drain()
 
@@ -147,7 +148,7 @@ class Console:
             time.sleep(0.5)
             t = self.screen()
             lines = [l for l in t.splitlines() if l.strip()]
-            if t != old and lines and re.match(r"^[#*$] *$", lines[-1]):
+            if t != old and lines and re.match(self.prompt_line, lines[-1]):
                 return t
         print(t)
         sys.exit("vmcon: timeout running %r" % command)

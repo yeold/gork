@@ -19,9 +19,12 @@ HOME=$T/home; export HOME
 fails=0
 ok()   { echo "ok: $1"; }
 fail() { echo "FAIL: $1"; fails=`expr $fails + 1`; }
-# has STRING FILE: the fake's log holds lines longer than some grep take,
-# and Minix 2's awk has no -v: the string is written into the program.
-has()  { awk "index(\$0, \"$1\") { f = 1 } END { exit !f }" "$2"; }
+# has STRING FILE: the fake's log holds lines longer than some grep take
+# and longer than SVR4's awk record limit (RS="}" cuts the JSON short),
+# Minix 2's awk has no -v (p=STRING is an assignment argument), SVR4's
+# sh keeps \" inside double quotes (so the program is single-quoted),
+# and SVR4's awk rejects a function call as a pattern (!= 0).
+has()  { awk 'BEGIN { RS = "}" } index($0, p) != 0 { f = 1 } END { if (f) exit 0; exit 1 }' p="$1" "$2"; }
 
 (cd $T/f && exec "$F" $PORT) >$T/fake.out 2>&1 &
 fpid=$!
