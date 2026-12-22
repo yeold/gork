@@ -27,8 +27,9 @@ HP's assembler accepts:
 G=$HOME/cross/bin/hppa1.1-hp-hpux11.11-gcc
 I=$HOME/cross/lib/gcc/hppa1.1-hp-hpux11.11/12.4.0/include
 for f in main relay tui mcp cJSON/cJSON; do
-    $G -O2 -DGORK_TUI -DGORK_MCP -mno-gas -std=gnu89 -nostdinc -isystem $I \
-       -isystem sysroot/usr/include -I. -S $f.c -o $(basename $f).s
+    $G -O2 -DGORK_TUI -DGORK_MCP -DGORK_NO_ACP -mno-gas -std=gnu89 \
+       -nostdinc -isystem $I -isystem sysroot/usr/include -I. \
+       -S $f.c -o $(basename $f).s
 done
 ```
 
@@ -54,6 +55,12 @@ so an empty one does, compiled by HP's own `cc`:
 echo '__main(){}' > m.c && cc -c m.c
 cc -o gork main.o relay.o tui.o mcp.o cJSON.o m.o -lcur_colr -lm
 ```
+
+The testing/vm/hpux10 recipe does all of this from the install CD to
+`testing/vmcheck.sh`; `testing/fakeapi.c` is cross-compiled the same way
+(it includes `<arpa/inet.h>` on `__hpux`, because gcc predefines
+`_XOPEN_SOURCE_EXTENDED`, which hides the `htons`/`htonl` macros in
+`netinet/in.h` and HP-UX 10.20's libc has no such symbols).
 
 The install media from 1996 and 1997 find no disk in QEMU's B160L; a
 1998 one (part B3782-10456) does.

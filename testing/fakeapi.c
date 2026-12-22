@@ -28,6 +28,12 @@
 #else
 #include <sys/socket.h>
 #include <netinet/in.h>
+#if defined(__hpux)
+/* gcc predefines _XOPEN_SOURCE_EXTENDED, which makes netinet/in.h pick the
+   XPG sockaddr_in and leave htons/htonl to arpa/inet.h; HP-UX 10.20's
+   libc has no htons symbol, the macros are the identity on PA-RISC. */
+#include <arpa/inet.h>
+#endif
 #endif
 #include <signal.h>
 #include <stdio.h>
