@@ -3,9 +3,10 @@
 Back to [all systems](../BUILD.md).
 
 **OS/2 Warp 4.52** (EMX 0.9d fix 04, gcc 2.8.1, PDCurses 3.4). Unzip
-`emxrt`, `emxdev1`, `emxdev2`, `gnudev1`, `gnudev2` and then `emxfix04` in
-the root of a drive (they are on SourceForge, project `emx`), and set the
-environment, here in `STARTUP.CMD`:
+`emxrt`, `emxdev1`, `emxdev2`, `gnudev1`, `gnudev2`, `bsddev` and then
+`emxfix04` in the root of a drive (they are on SourceForge, project
+`emx`; `bsddev` has `netdb.h` and `sys/socket.h`, without which gork
+does not compile), and set the environment, here in `STARTUP.CMD`:
 
 ```bat
 SET BEGINLIBPATH=C:\EMX\DLL
@@ -23,10 +24,11 @@ gcc -x c -O2 -I.. -c ../pdcurses/*.c *.c
 ar rc pdcurses.a *.o
 ```
 
-Then gork, with PDCurses in `C:\PDCURSES`:
+Then gork, with PDCurses in `C:\PDCURSES` (`-DGORK_NO_ACP`: acp.c is
+not compiled on OS/2):
 
 ```bat
-gcc -O -DGORK_TUI -DGORK_MCP -Ic:/pdcurses -o gork.exe main.c relay.c tui.c mcp.c cJSON/cJSON.c c:/pdcurses/os2/pdcurses.a -lsocket
+gcc -O -DGORK_TUI -DGORK_MCP -DGORK_NO_ACP -Ic:/pdcurses -o gork.exe main.c relay.c tui.c mcp.c cJSON/cJSON.c c:/pdcurses/os2/pdcurses.a -lsocket
 ```
 
 The configuration is `%HOME%/.gork.conf`, and the trust prompt and skills

@@ -1,0 +1,11 @@
+# QEMU image for testing/vm/os2: QEMU 11.1 from Debian sid.  The
+# bookworm QEMU (7.2, lib/Containerfile.qemu) traps OS/2 Warp 4.52 in
+# OS2LVM at boot (TRAP 000e, internal revision 14.089_W4), and the
+# trixie QEMU (10.0) reaches the installer's "Insert the OS/2 Warp
+# CD-ROM" screen where Enter never gets past it.
+FROM debian:sid-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      qemu-system-x86 qemu-utils genisoimage python3 ca-certificates \
+      p7zip-full mtools \
+ && rm -rf /var/lib/apt/lists/*
