@@ -6,6 +6,7 @@
 # (dl/boot.img) is the boot device, so -boot a stays.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
+VM_IMAGE=${VM_IMAGE:-gork-vm-beos-qemu}   # before vm.sh: it defaults it
 . "$here/../lib/vm.sh"
 W=$(vm_root beos)
 D=$W/dl
@@ -21,7 +22,6 @@ if [ $fresh = 1 ] || [ ! -f "$W/disk.img" ]; then
 fi
 
 if [ "$(vm_mode)" = podman ]; then
-    export VM_IMAGE=${VM_IMAGE:-gork-vm-beos-qemu}
     if ! podman image exists "$VM_IMAGE" 2>/dev/null; then
         echo "vm: building $VM_IMAGE"
         podman build -q -t "$VM_IMAGE" -f "$here/Containerfile" "$here" >/dev/null
