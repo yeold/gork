@@ -84,8 +84,8 @@ tool, quick format and HPFS:
   `ifconfig lan0 10.0.2.15`, `route add default 10.0.2.2 -hopcount 1`)
   and reboots into the text-mode CMD prompt with TCP/IP up.
 
-`install.py` automates this whole walk.  The interactive walk it was
-written from was run on 2026-12-23; see the note at the end.
+`install.py` automates this whole walk; see the note at the end for how
+far its fresh-disk run is verified.
 
 ## Provisioning and checks
 
@@ -125,7 +125,11 @@ To stop: `podman rm -f gork-vm-os2` (or kill `$W/qemu.pid` on the host).
 ## What was verified when
 
 On 2026-12-23: the install walk above (text LVM, GUI wizard, GRADD
-recovery, CONFIG.SYS rewrite), the network (`ping 10.0.2.2`),
-provisioning by hand, and `provision.sh`'s checks (batch, MCP, TUI) pass
-on the installed disk.  `install.py` was written from that walk; its
-fresh-disk run is not recorded here yet.
+recovery, CONFIG.SYS rewrite), the network (`ping 10.0.2.2`), the
+provisioning by hand and then `provision.sh` end to end pass on the
+installed disk (batch, MCP, TUI checks).  `install.py` was written from
+that walk; its fresh-disk run got through the Welcome pages into the LVM
+tool but is not finished/verified yet (volume creation navigation), so
+for now follow the LVM step above by hand if the script stops there.
+The installed disk used for the provisioning run is kept at
+`$W/os2-provisioned.qcow2` (copy it to `$W/os2.qcow2`).

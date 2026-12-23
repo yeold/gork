@@ -88,14 +88,12 @@ def enter(pat=None, tmo=20):
     sys.exit("install: Enter did not reach %r" % pat)
 
 
-def down(n, gap=0.8):
+def down(n, gap=1.1):
+    """Move a menu highlight; the text does not change, so just space the
+    keys out (arrows move when sent slowly enough)."""
     for _ in range(n):
-        old = screen()
-        for _ in range(4):
-            con.mcmd("sendkey down")
-            time.sleep(gap)
-            if screen() != old:
-                break
+        con.mcmd("sendkey down")
+        time.sleep(gap)
 
 
 def gui_is(w, h, px):
@@ -156,15 +154,58 @@ def mount_mtype(floppy_args):
         podman(floppy_args)
 
 
-def boot_to(page, tmo=300):
-    """Wait for the insert-CD prompt, Enter, and wait for page."""
-    wait_s(r"Insert the OS/2 Warp CD-ROM", tmo)
-    send("ret")
-    wait_s(page, 120)
+def hit(k, pat, tmo=40):
+    """Send key k until the screen shows pat.  Wait 2 s after each key:
+    OS/2's repaint can lag a sendkey, and F5 toggles Logical/Physical
+    View, so a second F5 sent too soon switches straight back."""
+    t0 = time.time()
+    while time.time() - t0 < tmo:
+        t = screen()
+        if re.search(pat, t, re.M):
+            return t
+        con.mcmd("sendkey " + k)
+        time.sleep(2.0)
+    print(screen())
+    sys.exit("install: %s did not reach %r" % (k, pat))
+
+
+def boot_to(page, tmo=600):
+    """Boot with both CDs attached: cd1 goes straight to the Welcome!
+    page (no insert-CD prompt, that only appears when cd2 is missing).
+    Also accepts the insert-CD prompt in case it shows up.  QEMU now and
+    then hangs the CD boot on the 640x480 Warp logo (a known spinner in
+    a 16-bit driver): reset after 90 s of blank text memory."""
+    t0 = time.time()
+    resets = 3
+    stuck = None
+    while time.time() - t0 < tmo:
+        t = screen()
+        if "Welcome!" in t:
+            return t
+        if "Insert the OS/2 Warp CD-ROM" in t:
+            send("ret")
+        if "Loading, please wait" in t:
+            stuck = None
+            time.sleep(2)
+            continue
+        if t.strip():
+            stuck = None
+        else:
+            if stuck is None:
+                stuck = time.time()
+            elif time.time() - stuck > 90 and resets > 0:
+                resets -= 1
+                log("boot stuck on the Warp logo: system_reset")
+                gui.cmd("system_reset")
+                stuck = None
+                time.sleep(5)
+        time.sleep(0.5)
+    print(screen())
+    sys.exit("install: no Welcome! page")
 
 
 def text_install():
-    log("text phase: waiting for the CD prompt")
+    log("text phase: waiting for the Welcome! page")
     boot_to(r"Welcome!")
     send("ret")
     wait_s(r"Press Enter to begin", 120)
@@ -175,17 +216,19 @@ def text_install():
     wait_s(r"press Enter|Modifying", 120)
     send("ret")
     wait_s(r"Logical Volume Management Tool", 120)
+    if "minimum size must be set installable" in screen():
+        send("ret")
+        wait_s(r"Logical Volume Management Tool - Logical View", 30)
+        time.sleep(1)
     log("LVM: Physical View, name the disk A, allocate it")
-    send("f5")
-    wait_s(r"Physical View", 30)
+    hit("f5", r"Logical Volume Management Tool - Physical View")
     send("ret")
     wait_s(r"Change the disk name|Enter a name for the disk", 30)
     send("ret")                     # Change the disk name (default)
     wait_s(r"Enter a name for the disk", 30)
     con.typ("A")
     time.sleep(0.5)
-    send("ret")
-    wait_s(r"A\s+499", 30)
+    hit("ret", r"A\s+499")
     # allocate the whole free space to partition A
     send("ret")
     time.sleep(1.0)
@@ -197,51 +240,36 @@ def text_install():
                 send("up", 3, 0.9)   # Change the disk name -> Allocate
                 break
             time.sleep(0.5)
-        send("ret")
-        time.sleep(0.8)
+        hit("ret", r"Primary\s+Available|Enter a name for the partition|Enter a size")
         if "Enter a name for the partition" in screen():
-            send("ret")
-        time.sleep(0.8)
+            hit("ret", r"Primary\s+Available|Enter a size")
         if "Enter a size" in screen():
-            send("ret")
+            hit("ret", r"Primary\s+Available")
     wait_s(r"Primary\s+Available", 30)
     log("LVM: Logical View, create volume os2 on C:")
-    send("f5")
-    wait_s(r"Logical View", 30)
-    send("ret")
-    wait_s(r"Create a new volume", 30)
-    down(11, 0.8)                   # Expand .. Create a new volume
-    send("ret")
-    wait_s(r"does not need to be bootable|can be made bootable", 30)
-    send("ret")                     # not bootable
-    wait_s(r"compatibility volume|LVM volume", 30)
-    send("ret")                     # compatibility volume
-    wait_s(r"drive letter|Enter a name for the volume", 30)
+    hit("f5", r"Logical Volume Management Tool - Logical View")
+    hit("ret", r"Create a new volume")
+    time.sleep(1.5)
+    # in Logical View with no volume yet, Create a new volume is the
+    # (only enabled) default item: Enter opens its submenu
+    hit("ret", r"does not need to be bootable|can be made bootable")
+    hit("ret", r"compatibility volume|LVM volume")
+    hit("ret", r"drive letter|Enter a name for the volume")
     if "Enter a name for the volume" not in screen():
-        send("ret")                 # choose the default drive letter
-        wait_s(r"Enter a name for the volume", 30)
+        hit("ret", r"Enter a name for the volume")
     con.typ("os2")
     time.sleep(0.5)
-    send("ret")
-    wait_s(r"Choose a disk|Use existing partition", 30)
+    hit("ret", r"Choose a disk|Use existing partition")
     if "Choose a disk" in screen():
-        send("ret")
-        time.sleep(1)
-    wait_s(r"Use existing partition", 30)
-    send("ret")                     # Use existing partition (default)
-    wait_s(r"Choose partition|Enter a name for the partition", 30)
+        hit("ret", r"Use existing partition")
+    hit("ret", r"Choose partition|Enter a name for the partition")
     if "Choose partition" in screen():
-        send("ret")
-        time.sleep(1)
-    wait_s(r"Enter a name for the partition", 30)
-    send("ret")                     # name [ A ]
-    wait_s(r"os2\s+C:", 60)
+        hit("ret", r"Enter a name for the partition")
+    hit("ret", r"os2\s+C:")
     log("LVM: save and exit")
-    send("f3")
-    wait_s(r"Save the changes and exit", 30)
+    hit("f3", r"Save the changes and exit")
     down(2, 1.0)                    # Return -> Discard -> Save
-    send("ret")
-    wait_s(r"disk partitioning is complete|Ctrl\+Alt\+Del", 60)
+    hit("ret", r"disk partitioning is complete|Ctrl\+Alt\+Del")
     log("LVM: reboot into the installation")
     gui.cmd("system_reset")
     boot_to(r"Welcome!")
