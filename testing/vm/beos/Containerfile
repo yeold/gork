@@ -1,0 +1,10 @@
+# QEMU image for testing/vm/beos: Debian trixie's QEMU (10.x).  The older
+# bookworm QEMU (7.2, lib/Containerfile.qemu) forwards the hostfwd TCP
+# connection to the BeOS guest but the guest never answers SYN: use this
+# image for BeOS.
+FROM debian:trixie-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      qemu-system-x86 qemu-utils genisoimage python3 ca-certificates \
+      p7zip-full \
+ && rm -rf /var/lib/apt/lists/*
