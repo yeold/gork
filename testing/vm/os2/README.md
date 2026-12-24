@@ -54,27 +54,41 @@ fly to the corner).
 
 ## Installing
 
-`up.sh i` makes a blank disk and boots cd1 with cd2 attached.  Press
-Enter at "Insert the OS/2 Warp CD-ROM ... press Enter" (the installer is
-on cd2, which is attached).  The text phase is Welcome, "Volumes Too
-Small" (the blank disk has no volume yet), the Logical Volume Management
-tool, quick format and HPFS:
+`up.sh i` makes a blank disk and boots cd1 with cd2 attached.  The
+installer goes straight to Welcome (the "Insert CD" prompt only shows if
+cd2 is missing).  The text phase is Welcome, "Volumes Too Small" (the
+blank disk has no volume yet), the Logical Volume Management tool, quick
+format and HPFS:
 
-- LVM: F5 to Physical View, Enter on the disk, Change the disk name ->
-  `A`; Enter again, Allocate from free space (partition `A`, all 499 MB,
-  Primary Available); F5 to Logical View, Enter, Create a new volume ->
-  does not need to be bootable -> compatibility volume -> drive `C:` ->
-  name `os2` -> Use existing partition -> `[ A ]`; F3, Save the changes
-  and exit, Ctrl+Alt+Del (or `system_reset`).
-- After the system files copy the installer reboots; `-boot d` boots cd1
-  again, so `up.sh` (boot c) starts the disk for phase 2, the graphical
-  System Configuration: Next (mouse), Additional Hardware Support (Enter
-  = Next), Primary Display Driver Install (OK, the default generic VESA
-  GRADD), Feature selection (Next, all defaults), the Installing info
-  screen (Next), Information (empty, Next), Select the services
-  (uncheck File and Print Sharing and Netscape, confirm, Next - a mouse
-  click; TCP/IP stays checked), Configuration (Install, OK).  The
-  components copy and the configuration updates for a few minutes.
+- LVM: F5 to Physical View, Enter, Change the disk name -> `A`; Tab to
+  the Disk Partition window, Enter, Create a new partition -> one Down
+  to Primary partition (the default is Logical) -> Create at the
+  beginning/end of free space -> name `A` -> size 499.  F5 to Logical
+  View, Enter, Create a new volume -> not bootable -> compatibility
+  volume -> drive `C:` -> name `os2` -> choose disk `A` -> Use existing
+  partition -> partition `[ A ]`.  F3 then two Downs to "Save the
+  changes and exit".  The menus do not repaint their highlight under
+  QEMU, but the selection still moves: the Highlight-attribute trick
+  does not work, so `install.py` walks the defaults (or counts Downs).
+- **Ctrl+Alt+Del** at "Press and hold..." (not a QEMU `system_reset`):
+  the partition table is still in OS/2's lazy disk cache
+  (`DISKCACHE=D,LW`), and a hard reset loses it, leaving the installer
+  hanging on the Warp logo on every later boot.
+- After the system files copy the installer reboots into the CD again;
+  `up.sh` (boot c) starts the disk for phase 2, the graphical System
+  Configuration.  `install.py` puts **cd2 in D:** (`change ide0-cd1`)
+  first, because the wizard reads its driver lists from the
+  installation CD.  The panels in order: System Configuration, Next
+  (mouse); Additional Hardware Support, Next; the Country/Region
+  Information, Select System Default Printer and Primary Display
+  Driver Install dialogs (OK; the default generic VESA GRADD); Feature
+  selection, Next (all defaults); the Installing IBM OS/2 Warp Version
+  4 panel, Next (Enter goes to Previous here); Information (empty),
+  Next; Select the services, uncheck File and Print Sharing and
+  Netscape Communicator (confirm the warning), Next, TCP/IP stays
+  checked; Configuration, Install, OK.  Next/OK are mouse clicks by
+  coordinate: Enter activates the focused control, not always Next.
+  The components copy and the configuration updates for a few minutes.
 - The first disk boot then traps in GENPMI.DLL c0000005 (generic VESA
   GRADD with PMSHELL).  `install.py` resets, holds Alt+F1 at the boot
   logo for RECOVERY CHOICES, presses F2, waits for CHKDSK and `[C:\]`,
@@ -82,10 +96,13 @@ tool, quick format and HPFS:
   `C:\OS2\CMD.EXE /K C:\STARTUP.CMD`, no `SET RUNWORKPLACE`), writes
   `startup.cmd` (EMX paths, `TERM=ansi`, `HOME=C:\HOME`,
   `ifconfig lan0 10.0.2.15`, `route add default 10.0.2.2 -hopcount 1`)
-  and reboots into the text-mode CMD prompt with TCP/IP up.
+  and reboots into the text-mode CMD prompt with TCP/IP up.  The disk
+  boot sometimes spins on the Warp logo (both in the CD installer and
+  phase 2); `install.py` resets after 90 s without a text change.
 
-`install.py` automates this whole walk; see the note at the end for how
-far its fresh-disk run is verified.
+`install.py` automates this whole walk (text LVM, GUI wizard, trap
+recovery, CONFIG.SYS rewrite); `install.py gui` resumes from the
+graphical phase, `install.py recover` from the trap.
 
 ## Provisioning and checks
 
@@ -124,12 +141,9 @@ To stop: `podman rm -f gork-vm-os2` (or kill `$W/qemu.pid` on the host).
 
 ## What was verified when
 
-On 2026-12-23: the install walk above (text LVM, GUI wizard, GRADD
-recovery, CONFIG.SYS rewrite), the network (`ping 10.0.2.2`), the
-provisioning by hand and then `provision.sh` end to end pass on the
-installed disk (batch, MCP, TUI checks).  `install.py` was written from
-that walk; its fresh-disk run got through the Welcome pages into the LVM
-tool but is not finished/verified yet (volume creation navigation), so
-for now follow the LVM step above by hand if the script stops there.
-The installed disk used for the provisioning run is kept at
-`$W/os2-provisioned.qcow2` (copy it to `$W/os2.qcow2`).
+On 2026-12-23: `install.py` ran from a blank disk to the text-mode CMD
+prompt end to end, then `provision.sh` ran on that disk and all checks
+passed (batch, MCP, TUI).  The manual walk above reproduced the same
+steps first.  The disk with gork built is also kept at
+`$W/os2-provisioned.qcow2` (copy it to `$W/os2.qcow2` to skip the
+install).

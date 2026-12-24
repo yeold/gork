@@ -14,10 +14,9 @@ HP-UX 11.11 (`testing/vm/hpux11/`), Minix 2.0.4
 (`testing/vm/minix2/`), OS/2 Warp 4.52 (`testing/vm/os2/`) and BeOS R5
 (`testing/vm/beos/`): each has
 fetch.sh, up.sh, provision.sh and a README (the NetBSD one also
-install.py, which drives sysinst; the SunOS 4, SVR4, HP-UX, Minix and
-QNX ones drive their installers too, and OS/2's install.py is not
-finished yet; BeOS R5's install.py drives its Network prefs through the
-graphical desktop).
+install.py, which drives sysinst; the SunOS 4, SVR4, HP-UX, Minix, QNX
+and OS/2 ones drive their installers too; BeOS R5's install.py drives
+its Network prefs through the graphical desktop).
 The aim: one directory per VM, under `testing/vm/<os>/`, so that someone
 else can set up the same environment on their own machine and run the
 same checks, with the generic helpers in `testing/vm/lib/`: `vm.sh`
@@ -63,7 +62,7 @@ generic and can be shared from `testing/vm/lib/`.
 | Minix 2.0.4 | QEMU | **Done**: [testing/vm/minix2/](../testing/vm/minix2/README.md) — stock i386 2.0.4 sets installed from scratch by install.py on the VGA console (read back from VGA memory at the CRTC start, typed with sendkey), TAZ sets as raw disks, ACK build, fakeapi on /dev/tcp, vmcheck.sh passes |
 | QNX 6.2.1 | QEMU | **Done**: [testing/vm/qnx6/](../testing/vm/qnx6/README.md) — install CD, text installer driven over VGA with lib/vmcon.py, first-boot graphical video dialog clicked off Photon, text root login, rc.local NE2000/telnet, qpk dev tools from the CD, ntox86-gcc 2.95.3 build, vmcheck.sh passes |
 | BeOS R5 | QEMU | **Done**: [testing/vm/beos/](../testing/vm/beos/README.md) — the free 5 PE Max Edition live disk booted from its Max floppy in QEMU 10 with an rtl8139, Network prefs driven through the desktop by a calibrated GUI script, telnet provisioning with Be's Developer Tools and ncurses 5.9 built in the guest, gcc 2.9 build and vmcheck.sh passes |
-| OS/2 Warp 4.52 | QEMU | **Done** (provision.sh verified; install.py still WIP): [testing/vm/os2/](../testing/vm/os2/README.md) — CP2 Refresh two-CD install (text LVM walk, PM wizard, GRADD trap worked around through recovery and a CONFIG.SYS rewrite to text-mode CMD), EMX 0.9d fix 04 and PDCurses 3.4 from an xfer ISO, native gcc 2.8.1 build, batch, fake MCP and TUI checks pass |
+| OS/2 Warp 4.52 | QEMU | **Done**: [testing/vm/os2/](../testing/vm/os2/README.md) — CP2 Refresh two-CD install driven from a blank disk by install.py (text LVM walk, PM wizard dialogs and service checkboxes, GRADD trap worked around through recovery and a CONFIG.SYS rewrite to text-mode CMD), EMX 0.9d fix 04 and PDCurses 3.4 from an xfer ISO, native gcc 2.8.1 build, batch, fake MCP and TUI checks pass |
 | OS/2 Warp 3 | QEMU | Graphical, with CONFIG.SYS changes: notes |
 | OPENSTEP 4.2, NeXTSTEP 3.3 | 86Box | Graphical and floppy driven: notes |
 | AIX PS/2 1.3 | 86Box (PS/2 Model 80) | Floppies: notes |

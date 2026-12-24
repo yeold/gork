@@ -50,25 +50,28 @@ def mcmd(c, pause=0.01):
 
 def shot(name="shot"):
     path = os.path.join(W, name + ".ppm")
-    try:
-        os.unlink(path)
-    except OSError:
-        pass
-    cmd("screendump /vm/" + name + ".ppm")
-    for _ in range(100):
-        time.sleep(0.05)
+    # early in a QEMU boot a screendump may fail or lag; try again
+    for _ in range(6):
         try:
-            d = open(path, "rb").read()
+            os.unlink(path)
         except OSError:
-            continue
-        m = re.match(rb"P6\s+(\d+)\s+(\d+)\s+(\d+)\s", d)
-        if not m:
-            continue
-        w, h = int(m.group(1)), int(m.group(2))
-        px = d[m.end():]
-        if len(px) >= w * h * 3:
-            return w, h, px[:w * h * 3]
-    sys.exit("gui.py: no complete screenshot %s" % path)
+            pass
+        cmd("screendump /vm/" + name + ".ppm")
+        for _ in range(60):
+            time.sleep(0.05)
+            try:
+                d = open(path, "rb").read()
+            except OSError:
+                continue
+            m = re.match(rb"P6\s+(\d+)\s+(\d+)\s+(\d+)\s", d)
+            if not m:
+                continue
+            w, h = int(m.group(1)), int(m.group(2))
+            px = d[m.end():]
+            if len(px) >= w * h * 3:
+                return w, h, px[:w * h * 3]
+        time.sleep(0.5)
+    raise RuntimeError("gui.py: no complete screenshot %s" % path)
 
 
 def clamp():
