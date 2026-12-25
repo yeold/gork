@@ -11,7 +11,7 @@
 #                          partitions, runs setup, finishes by hand what
 #                          setup's /dev/ram mount bug leaves undone.
 #   up.sh                  boots the installed disk and logs in as root.
-#   con.py 'cmd'           types on the VGA console (no serial getty:
+#   console.py 'cmd'           types on the VGA console (no serial getty:
 #                          lib/vmcon.py reads the screen from VGA memory
 #                          at the CRTC start address and types with
 #                          sendkey).
@@ -42,7 +42,7 @@ done
 mkdir -p "$X" "$W/shots" "$W/tools"
 cp "$here/telnet.py" "$W/tools/telnet.py"
 
-con() { python3 "$here/con.py" "$1" "${2:-300}"; }
+con() { python3 "$here/console.py" "$1" "${2:-300}"; }
 
 if [ ! -f "$W/gork-built" ]; then
     echo "== install"

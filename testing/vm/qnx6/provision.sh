@@ -39,7 +39,7 @@ T() {
     esac
 }
 M() { python3 "$here/../lib/mon.py" "$W" "$@"; }
-con() { python3 "$here/con.py" "$1" "${2:-120}"; }
+con() { python3 "$here/console.py" "$1" "${2:-120}"; }
 
 if ! T 'echo up' 20 >/dev/null 2>&1; then
     echo "== boot the installed QNX (text console, root)"

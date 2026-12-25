@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""con.py CMD [SECONDS]: type one command on the OS/2 Warp VM's VGA text
+"""console.py CMD [SECONDS]: type one command on the OS/2 Warp VM's VGA text
 console (the text-mode CMD.EXE boot), wait for the [C:\\...] prompt again
 and print what the screen showed.
 
@@ -49,7 +49,7 @@ class Os2(Console):
             for _ in range(len(command) + 8):
                 self.key("backspace")
             time.sleep(0.2)
-        sys.exit("con: could not type %r" % command)
+        sys.exit("console: could not type %r" % command)
 
     def cmd(self, command, tmo=180):
         """Type one line, press Enter, wait for the prompt again."""
@@ -77,7 +77,7 @@ class Os2(Console):
                 self.ret()
                 last_change = time.time()
         print(t)
-        sys.exit("con: timeout running %r" % command)
+        sys.exit("console: timeout running %r" % command)
 
 
 if __name__ == "__main__":

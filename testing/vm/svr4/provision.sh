@@ -13,7 +13,7 @@
 # QEMU emulates neither).  The sources, testing/ and two short shell
 # scripts go in as a cpio archive on a 1.44 MB floppy (odc: SVR4 cpio
 # reads it), swapped into floppy0 through the monitor; the commands run
-# on the VGA console through con.py (lib/vmcon.py).  The console line
+# on the VGA console through console.py (lib/vmcon.py).  The console line
 # discipline cuts long command lines, so the build and the checks are
 # scripts; the scripts are run by sh, not sourced, so their exit only
 # ends them and not root's login shell.
@@ -26,7 +26,7 @@ X=$W/xfer
 [ -S "$W/mon.sock" ] || vm_die "no SVR4 VM at $W: run $here/up.sh first"
 mkdir -p "$X" "$W/shots"
 
-con() { python3 "$here/con.py" "$1" "${2:-300}"; }
+con() { python3 "$here/console.py" "$1" "${2:-300}"; }
 
 echo "== sources on a cpio floppy"
 rm -rf "$X/src"

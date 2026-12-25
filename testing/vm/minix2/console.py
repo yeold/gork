@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""con.py 'COMMAND' [TIMEOUT]: run one shell command on the Minix 2
+"""console.py 'COMMAND' [TIMEOUT]: run one shell command on the Minix 2
 console (VGA) and print the screen when the prompt is back.
 
 The console is VGA text only (no serial getty): lib/vmcon.py reads the

@@ -40,7 +40,7 @@ disk), `vga.bin` (the last screen dump), `mon.sock` (QEMU monitor),
   with the monitor's `pmemsave` of 0xB8000 at the CRTC start address
   (Minix scrolls by moving the start address, not by copying the
   buffer; the registers are read through the monitor's `i`/`o`) and
-  types with `sendkey`; `lib/vga.py` prints the screen, `minix2/con.py
+  types with `sendkey`; `lib/vga.py` prints the screen, `minix2/console.py
   'command'` runs one command on the root shell and prints the result.
   `up.sh i` stops at the boot monitor; `up.sh` waits for the monitor
   menu, presses `=`, waits for `login:` and types `root` (no password).

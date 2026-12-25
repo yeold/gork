@@ -25,7 +25,7 @@ only the floppies are used.
     testing/vm/svr4/up.sh           boot the installed disk, wait Console Login,
                                     log in root (no password)
     testing/vm/svr4/provision.sh    sources on a cpio floppy, build, vmcheck.sh
-    testing/vm/svr4/con.py CMD      run one command on the VGA console
+    testing/vm/svr4/console.py CMD  run one command on the VGA console
 
 ## QEMU machine and console
 
@@ -94,7 +94,7 @@ tests, `docs/build/svr4.md` describes 86Box with a WD8013.
 Things this old system does that scripts must avoid:
 
 - The console tty line discipline cuts long command lines: keep each
-  `con.py` command short and put multi-line work in a `sh` script.
+  `console.py` command short and put multi-line work in a `sh` script.
   Do not `exit` or the root login shell logs out; run scripts as
   `sh build.sh`.
 - `/bin/sh` is Bourne and keeps `\"` inside double quotes (so awk

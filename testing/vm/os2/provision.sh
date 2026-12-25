@@ -11,7 +11,7 @@
 #   testing/vm/os2/provision.sh       EMX, PDCurses, gork, checks
 #
 # The guest has no shell: commands are typed on the VGA text console with
-# con.py (lib/vmcon.py, retyping a line until its echo appears, since
+# console.py (lib/vmcon.py, retyping a line until its echo appears, since
 # CMD.EXE drops keys).  The fake API (fakeos2.py, port 8099) and the fake
 # MCP server (testing/fakemcp.py --http 10530) run beside QEMU, where
 # 10.0.2.2 reaches them: with podman that is `podman exec -d gork-vm-os2`.
@@ -33,14 +33,14 @@ POD="gork-vm-os2"
 [ -d "$D/PDCurses-3.4" ] || tar xzf "$D/PDCurses-3.4.tar.gz" -C "$D"
 mkdir -p "$W/shots" "$W/tools" "$X"
 
-C() { python3 "$here/con.py" "$1" "${2:-180}"; }
+C() { python3 "$here/console.py" "$1" "${2:-180}"; }
 M() { python3 "$here/../lib/mon.py" "$W" "$@"; }
 
-if ! python3 "$here/con.py" --screen 2>/dev/null | grep -q '^\[C:'; then
+if ! python3 "$here/console.py" --screen 2>/dev/null | grep -q '^\[C:'; then
     echo "== boot the installed OS/2 (text-mode CMD prompt)"
     "$here/up.sh"
     i=0
-    until python3 "$here/con.py" --screen 2>/dev/null | grep -q '^\[C:'; do
+    until python3 "$here/console.py" --screen 2>/dev/null | grep -q '^\[C:'; do
         i=$((i + 1))
         [ "$i" -gt 180 ] && vm_die "no C:\\ prompt on the VGA screen"
         sleep 1
@@ -171,7 +171,7 @@ C 'del c:\home\.gork\trusted' 30 >/dev/null 2>&1 || true
 python3 - "$here" <<'EOF'
 import os, re, sys, time
 sys.path.insert(0, sys.argv[1])
-from con import Os2
+from console import Os2
 c = Os2()
 c.typ("c:\\gork\\gork.exe")
 time.sleep(0.4)

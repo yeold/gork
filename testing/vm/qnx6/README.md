@@ -18,7 +18,7 @@ sha256 is pinned in `fetch.sh`.
     testing/vm/qnx6/install.py      drive the text installer, uncheck Photon
     testing/vm/qnx6/up.sh           boot the disk, log in root (text console)
     testing/vm/qnx6/provision.sh    network, dev tools, gork, checks
-    testing/vm/qnx6/con.py CMD      run one command on the VGA text console
+    testing/vm/qnx6/console.py CMD  run one command on the VGA text console
 
 `provision.sh` runs everything after the install by itself.
 

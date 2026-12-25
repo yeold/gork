@@ -5,7 +5,7 @@ the two CDs, without a pair of eyes.
 Run it after `testing/vm/os2/up.sh i` (blank 500 MB disk, booted from
 cd1.iso with cd2.iso attached).  It drives:
 
-  1. the text-mode phase on the VGA console (con.py / lib/vmcon.py):
+  1. the text-mode phase on the VGA console (console.py / lib/vmcon.py):
      Welcome, Volumes Too Small, the Logical Volume Management tool
      (name the disk A, allocate all of it, create volume os2 on drive C:
      as a compatibility volume), the quick format, HPFS;
@@ -31,7 +31,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
 sys.path.insert(0, os.path.join(here, "..", "lib"))
 import gui
-from con import Os2
+from console import Os2
 
 W = gui.W
 VM_IMAGE = os.environ.get("VM_IMAGE", "gork-vm-os2-qemu")

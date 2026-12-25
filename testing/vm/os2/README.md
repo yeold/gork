@@ -29,7 +29,7 @@ list but is needed for `netdb.h`, `sys/socket.h` and `netinet/in.h`.
     testing/vm/os2/install.py      drive the text + GUI installer
     testing/vm/os2/up.sh           boot the installed disk (text CMD prompt)
     testing/vm/os2/provision.sh    EMX, PDCurses, gork, checks
-    testing/vm/os2/con.py CMD      run one command on the VGA text console
+    testing/vm/os2/console.py CMD   run one command on the VGA text console
     testing/vm/os2/gui.py click X Y | key K | type TEXT   (PM wizard)
 
 ## QEMU machine and console
@@ -45,7 +45,7 @@ sid, the [Containerfile](Containerfile), QEMU 11.1.4): the bookworm QEMU
 works but is not what was tested for the install; sid's 11.1.4 is.
 There is no serial console.  Warp's installer text screens and the
 installed CMD prompt are read from the VGA text buffer with
-`lib/vmcon.py` (`con.py` retypes a command until its echo shows, as
+`lib/vmcon.py` (`console.py` retypes a command until its echo shows, as
 CMD.EXE drops keys under QEMU), and the graphical wizard is driven with
 monitor `screendump`, `sendkey` and PS/2 `mouse_move`/`mouse_button`
 (`gui.py`: pointer clamped to 0,0 then moved in 3-unit steps 0.03 s
