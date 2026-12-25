@@ -304,8 +304,10 @@ def report(c, fdir, part, fake, t):
         ("write_file, in (gork), read by GRUB's cat", "a\nb" in p("out")),
         ("read_file", "a\nb\n" in results),
         ("list_dir", any("w1.txt" in r and "out.txt" not in r for r in results)),
+        # GRUB's shell prints to its console, which the GRUB libc captures
+        # for the result; its line ends are the console's CR LF
         ("run_command, its output taken from GRUB's console",
-         any("uname" in r and "[exit " in r for r in results)),
+         any(r.replace("\r", "").strip() == "ok\n[exit 0]" for r in results)),
         ("paths outside the working directory refused",
          "outside the working directory" in log and "escape.txt" not in p("ls")),
         ("a write in a subdirectory", "\nx\n" in p("w1")),
