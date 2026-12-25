@@ -127,8 +127,10 @@ def main():
         ("write_file", "dd8c6a395b5dd36c56d23275028f526c" in p("out")),
         ("read_file", "a\nb\n" in results),
         ("list_dir", "abcdefghijkl.c" in log),
+        # barebox's shell prints to the console, which glue.c captures for
+        # the result; its line ends are the console's CR LF
         ("run_command, its output taken from the console",
-         any("Command not found" in r and "[exit " in r for r in results)),
+         any(r.replace("\r", "").strip() == "ok\n[exit 0]" for r in results)),
         ("paths outside the working directory refused",
          "outside the working directory" in log and "No such file" in p("escape")),
         ("a write in a subdirectory", "\nx" in p("w1")),
