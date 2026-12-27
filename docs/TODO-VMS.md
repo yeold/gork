@@ -12,11 +12,14 @@ QNX 6.2.1 (`testing/vm/qnx6/`), Dell Unix SVR4 (`testing/vm/svr4/`),
 AIX 4.3.3 (`testing/vm/aix43/`), HP-UX 10.20 (`testing/vm/hpux10/`),
 HP-UX 11.11 (`testing/vm/hpux11/`), Minix 2.0.4
 (`testing/vm/minix2/`), OS/2 Warp 4.52 (`testing/vm/os2/`), OS/2 Warp 3
-Connect (`testing/vm/os2w3/`) and BeOS R5
+Connect (`testing/vm/os2w3/`), OPENSTEP 4.2
+(`testing/vm/openstep/`) and BeOS R5
 (`testing/vm/beos/`): each has
 fetch.sh, up.sh, provision.sh and a README (the NetBSD one also
 install.py, which drives sysinst; the SunOS 4, SVR4, HP-UX, Minix, QNX,
-OS/2 4.52 and OS/2 Warp 3 ones drive their installers too; BeOS
+OS/2 4.52 and OS/2 Warp 3 ones drive their installers too; OPENSTEP's
+installer is graphical and 86Box's mouse is unusable under Xvfb, so its
+install is step-by-step notes; BeOS
 R5's install.py drives its Network prefs through the graphical desktop).
 The aim: one directory per VM, under `testing/vm/<os>/`, so that someone
 else can set up the same environment on their own machine and run the
@@ -35,7 +38,7 @@ print its output), `sh.py` (the same for an sh/bash serial console),
   of the repository: most of it is someone else's software.
 - A `Containerfile` for the emulator, shared where VMs use the same one:
   QEMU from Debian (x86, PowerPC, SPARC, PA-RISC, m68k) and 86Box with its
-  ROM set.
+  ROM set (`testing/vm/86box/Containerfile`, used by OPENSTEP).
 - `up.sh`: starts the VM with paths relative to its directory, its
   disks, port forwards and serial or monitor sockets.
 - The install, as a script where it is driven by keys or floppy swaps, and
@@ -65,7 +68,8 @@ generic and can be shared from `testing/vm/lib/`.
 | BeOS R5 | QEMU | **Done**: [testing/vm/beos/](../testing/vm/beos/README.md) — the free 5 PE Max Edition live disk booted from its Max floppy in QEMU 10 with an rtl8139, Network prefs driven through the desktop by a calibrated GUI script, telnet provisioning with Be's Developer Tools and ncurses 5.9 built in the guest, gcc 2.9 build and vmcheck.sh passes |
 | OS/2 Warp 4.52 | QEMU | **Done**: [testing/vm/os2/](../testing/vm/os2/README.md) — CP2 Refresh two-CD install driven from a blank disk by install.py (text LVM walk, PM wizard dialogs and service checkboxes, GRADD trap worked around through recovery and a CONFIG.SYS rewrite to text-mode CMD), EMX 0.9d fix 04 and PDCurses 3.4 from an xfer ISO, native gcc 2.8.1 build, batch, fake MCP and TUI checks pass |
 | OS/2 Warp 3 Connect | QEMU | **Done**: [testing/vm/os2w3/](../testing/vm/os2w3/README.md) — Blue Spine boot floppies (Disk0/Disk1) and Installation CD, text installer (Advanced, predefined partition, HPFS), PM installer driven by screendump/PS/2 mouse (System Configuration, Printer, Features, Advanced Options, Networking, TCP/IP product, No Adapter), recovery command line copies the fixed CONFIG.SYS (IBMIDECD.FLT for the CD, text-mode CMD), PCNTND driver from Warp 4.52 and MPTN SETUP.CMD, EMX 0.9d fix 04 and PDCurses 3.4 over an xfer ISO, native gcc 2.8.1 build, batch, fake MCP and TUI checks pass |
-| OPENSTEP 4.2, NeXTSTEP 3.3 | 86Box | Graphical and floppy driven: notes |
+| OPENSTEP 4.2 | 86Box | **Done**: [testing/vm/openstep/](../testing/vm/openstep/README.md) — WinWorld User/Developer ISOs and floppies, 86Box 6.0 (shared `testing/vm/86box/Containerfile`) with pcnetpci on SLiRP telnet 2323, graphical install as README notes (EIDE ATAPI beta driver, Dual_EIDE table, Developer packages, text console, root/gork42, AMDPCnet32, rc.local network), mawk 1.3.3, ncurses 4.2, NeXT terminfo, `cc -posix -DGORK_TUI -DGORK_MCP -DGORK_NO_ACP` build and `testing/vmcheck.sh` pass |
+| NeXTSTEP 3.3 | 86Box | Graphical and floppy driven: notes (an Adaptec 1542C for disk and CD, WD8013EBT that passes no TCP; no telnet, files on a data ISO) |
 | AIX PS/2 1.3 | 86Box (PS/2 Model 80) | Floppies: notes |
 | Mac OS X 10.4 | QEMU `mac99` | Graphical, driven by screenshots and a calibrated mouse: notes |
 | DOS, Windows 1.x to XP | QEMU, DOSBox-X | Partly in [testing/](../testing/) already (`dostest.py`, `wintest.py`); the images themselves: notes |

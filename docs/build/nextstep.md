@@ -21,11 +21,15 @@ declare calls the library does not have, and its `readdir` and
 
 ```sh
 for f in main relay tui mcp nextstep cJSON/cJSON; do
-    cc -posix -O -DGORK_TUI -DGORK_MCP -I/usr/local/include -c $f.c
+    cc -posix -O -DGORK_TUI -DGORK_MCP -DGORK_NO_ACP -I/usr/local/include -c $f.c
 done
 cc -posix -o gork main.o relay.o tui.o mcp.o nextstep.o cJSON.o \
     -L/usr/local/lib -lncurses -lm
 ```
+
+`-DGORK_NO_ACP` is needed because the build has no `acp.c` (ACP is a
+front end that main.c compiles out with this define; `acp.h` is still
+included).
 
 ncurses has no entry for the console (`TERM=NeXT`); compile the one in
 `/etc/termcap` with `sed -n 8,10p /etc/termcap > nx.cap; tic nx.cap`.

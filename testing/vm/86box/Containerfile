@@ -1,0 +1,17 @@
+# 86Box (an emulated 486/Pentium PC) for the testing/vm/ recipes that
+# need one: OPENSTEP 4.2 and NeXTSTEP 3.3, AIX PS/2 1.3 and the 86Box
+# network notes for SVR4.  The 86Box AppImage and the ROM set are unpacked
+# by the recipe's fetch.sh into its work directory; the VM directory is
+# mounted at /w and the unpacked emulator at /86box.  86Box runs its
+# window against Xvfb :1 inside the container, and the recipes read
+# screenshots (xwd/imagemagick) and send keys (xdotool) there.
+# p7zip-full and unzip let fetch.sh unpack the 7z archive and ROMs zip
+# when the host has no 7z.  python3 runs the telnet/uuencode helpers and
+# the fake API; python3-xlib is for close.py (WM_DELETE_WINDOW).
+FROM docker.io/library/debian:stable
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    xvfb xdotool x11-apps imagemagick libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+    libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
+    libxcb-xkb1 libfontconfig1 libdbus-1-3 libasound2t64 libpulse0 python3 procps mtools python3-xlib \
+    p7zip-full unzip ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
