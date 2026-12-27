@@ -1,0 +1,10 @@
+# QEMU image for testing/vm/os2w3: QEMU 10.0.13 from Debian trixie, the
+# version the Warp 3 Connect install and the installed disk were tested
+# under.  The bookworm QEMU (7.2, lib/Containerfile.qemu) is not used for
+# OS/2 here.
+FROM debian:trixie-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      qemu-system-x86 qemu-utils genisoimage python3 ca-certificates \
+      p7zip-full mtools \
+ && rm -rf /var/lib/apt/lists/*
