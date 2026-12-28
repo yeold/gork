@@ -30,7 +30,7 @@ There is no `configure` route; compile by hand, with `aixps2.c` for what
 the system lacks:
 
 ```sh
-cc -DGORK_TUI -DGORK_MCP -c main.c relay.c tui.c mcp.c aixps2.c cJSON/cJSON.c
+cc -DGORK_TUI -DGORK_MCP -DGORK_NO_ACP -c main.c relay.c tui.c mcp.c aixps2.c cJSON/cJSON.c
 cc -o gork main.o relay.o tui.o mcp.o aixps2.o cJSON.o -lcurses -lm
 ```
 

@@ -7,6 +7,7 @@
 #include <ctype.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <errno.h>
 #include <string.h>
 #include <unistd.h>
@@ -134,6 +135,25 @@ int waddnstr(WINDOW *w, char *s, int n)
     while ((n < 0 || n-- > 0) && *s != '\0')
         waddch(w, (unsigned char) *s++);
     return OK;
+}
+
+/* System V release 3 curses has no timeout(): tui.c asks for -1 (block),
+   0 (do not block) and ESC_SEQ_MS (wait for the rest of an escape
+   sequence).  Emulate the waiting with nodelay() and select() on stdin. */
+int timeout(int delay)
+{
+    fd_set         rfds;
+    struct timeval tv;
+
+    if (delay < 0) return nodelay(stdscr, FALSE);
+    if (delay == 0) return nodelay(stdscr, TRUE);
+    FD_ZERO(&rfds);
+    FD_SET(0, &rfds);
+    tv.tv_sec = delay / 1000;
+    tv.tv_usec = (delay % 1000) * 1000;
+    if (select(1, &rfds, NULL, NULL, &tv) > 0)
+        return nodelay(stdscr, FALSE);
+    return nodelay(stdscr, TRUE);
 }
 
 /* n copies of ch from the cursor on, the cursor staying where it is. */
