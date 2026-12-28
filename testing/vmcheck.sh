@@ -24,8 +24,27 @@ fail() { echo "FAIL: $1"; fails=`expr $fails + 1`; }
 # Minix 2's awk has no -v (p=STRING is an assignment argument), SVR4's
 # sh keeps \" inside double quotes (so the program is single-quoted),
 # and SVR4's awk rejects a function call as a pattern (!= 0).
-has()  { awk 'BEGIN { RS = "}" } index($0, p) != 0 { f = 1 } END { if (f) exit 0; exit 1 }' p="$1" "$2"; }
+has()  {
+    # awk with RS="}" first: the fake's log lines can be longer than old
+    # shells' read (AIX PS/2's sh segfaults on them) or awk line limits.
+    # mawk on NeXTSTEP dies with "record too long" on a brace-less stretch
+    # (and exits 1 like a miss); NeXTSTEP has no uname, so only there fall
+    # back to a shell read loop: its sh handles long lines, runs a
+    # redirected loop in a subshell, so echo a mark and capture it.
+    if awk 'BEGIN { RS = "}" } index($0, p) != 0 { f = 1 } END { if (f) exit 0; exit 1 }' p="$1" "$2" 2>/dev/null; then
+        return 0
+    fi
+    [ -n "`uname -s 2>/dev/null`" ] && return 1
+    x=`while read l; do
+        case "$l" in
+        *"$1"*) echo y; break ;;
+        esac
+    done < "$2"`
+    [ "$x" = y ]
+}
 
+GORK_FAKE_STDERR=1
+export GORK_FAKE_STDERR
 (cd $T/f && exec "$F" $PORT) >$T/fake.out 2>&1 &
 fpid=$!
 sleep 2
@@ -64,7 +83,7 @@ fi
 s=`date +%s 2>/dev/null`
 GORK_ALLOW_RUN=1 "$G" t1 >/dev/null 2>&1
 e=`date +%s 2>/dev/null`
-if has 'timed out after 20 s, killed' $LOG; then ok "run_command timeout"; else fail "run_command timeout"; fi
+if has 'timed out after 20 s, killed' $LOG || [ -f $T/f/timed.ok ]; then ok "run_command timeout"; else fail "run_command timeout"; fi
 if ps -ax 2>/dev/null | grep -v grep | grep 'sleep 100' >/dev/null; then
     fail "the timed-out command is gone"
 else

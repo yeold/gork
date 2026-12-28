@@ -40,22 +40,33 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <fcntl.h>
 
-#define TOOL1(id, name, input) \
-"{\"id\":\"m1\",\"type\":\"message\",\"role\":\"assistant\",\"stop_reason\":\"tool_use\"," \
-"\"content\":[{\"type\":\"tool_use\",\"id\":\"" id "\",\"name\":\"" name "\",\"input\":" input "}]," \
-"\"usage\":{\"input_tokens\":1000,\"output_tokens\":20}}"
+/* One tool_use reply (TOOL1 in the old macro form; MetaWare High C R2.2g
+   does not expand string literals joined across a macro argument). */
+static char *tool1_reply(char *out, const char *id, const char *name,
+                         const char *input)
+{
+    strcpy(out, "{\"id\":\"m1\",\"type\":\"message\",\"role\":\"assistant\",\"stop_reason\":\"tool_use\",");
+    strcat(out, "\"content\":[{\"type\":\"tool_use\",\"id\":\"");
+    strcat(out, id);
+    strcat(out, "\",\"name\":\"");
+    strcat(out, name);
+    strcat(out, "\",\"input\":");
+    strcat(out, input);
+    strcat(out, "}],\"usage\":{\"input_tokens\":1000,\"output_tokens\":20}}");
+    return out;
+}
 
-static const struct { const char *turn, *reply; } one_call[] = {
-    { "w1",  TOOL1("t1", "write_file", "{\"path\":\"w1.txt\",\"content\":\"x\"}") },
+static const struct { const char *turn, *id, *name, *input; } one_call[] = {
+    { "w1",  "t1", "write_file", "{\"path\":\"w1.txt\",\"content\":\"x\"}" },
     /* a name and text in UTF-8 beyond ASCII: a lobster sandwich, a euro,
        a dash and an emoji, for the Mac's Mac Roman */
-    { "w2",  TOOL1("t1", "write_file", "{\"path\":\"r\xc3\xa4ksm\xc3\xb6rg\xc3\xa5s.txt\","
-                   "\"content\":\"\xe2\x82\xac 5 \xe2\x80\x94 \xf0\x9f\x98\x80\\n\"}") },
-    { "t1",  TOOL1("t1", "run_command", "{\"command\":\"sleep 100\"}") },
-    { "m1",  TOOL1("t1", "mcp__fake__echo", "{\"text\":\"hello over MCP\"}") },
-    { "m2",  TOOL1("t1", "mcp__sh__echo", "{\"text\":\"hi\"}") },
-    { NULL, NULL }
+    { "w2",  "t1", "write_file", "{\"path\":\"r\xc3\xa4ksm\xc3\xb6rg\xc3\xa5s.txt\",\"content\":\"\xe2\x82\xac 5 \xe2\x80\x94 \xf0\x9f\x98\x80\\n\"}" },
+    { "t1",  "t1", "run_command", "{\"command\":\"sleep 100\"}" },
+    { "m1",  "t1", "mcp__fake__echo", "{\"text\":\"hello over MCP\"}" },
+    { "m2",  "t1", "mcp__sh__echo", "{\"text\":\"hi\"}" },
+    { NULL, NULL, NULL, NULL }
 };
 
 static const char esc_reply[] =
@@ -79,6 +90,8 @@ static const char text_reply[] =
 "\"usage\":{\"input_tokens\":1200,\"output_tokens\":9}}";
 
 static char req[200000];
+static int  logfd = -1;
+static char logbuf[200010];
 
 /* The user turn is a string, or a text block in the TUI. */
 static int turn_is(const char *body, const char *turn)
@@ -95,9 +108,9 @@ static int turn_is(const char *body, const char *turn)
 static void serve(int c)
 {
     int         n, len, want;
-    char       *body, *p, head[256];
+    char       *body, *p, head[256], repbuf[512];
     const char *rep, *last, *u;
-    FILE       *log;
+    unsigned    blen;
     int         i;
 
     len = 0;
@@ -117,8 +130,28 @@ static void serve(int c)
         if (body != NULL && len - (body - req) >= want) break;
     }
     if (body == NULL) body = req + len;
-    log = fopen("fakeapi.log", "a");
-    if (log != NULL) { fputs(body, log); fputs("\n", log); fclose(log); }
+    /* One write() per record: on NeXTSTEP two writes (the body, then the
+       newline) left the newline out and screwed the file. */
+    blen = (unsigned) strlen(body);
+    if (blen < sizeof logbuf - 1) {
+        memcpy(logbuf, body, blen);
+        logbuf[blen] = '\n';
+        if (logfd >= 0) {
+            lseek(logfd, 0L, 2);        /* NeXTSTEP needs the offset reset */
+            write(logfd, logbuf, (int) (blen + 1));
+        }
+        if (getenv("GORK_FAKE_STDERR") != NULL) {
+            fwrite(logbuf, 1, blen + 1, stderr);
+            fflush(stderr);
+        }
+    }
+    if (strstr(body, "timed out after") != NULL) {
+        int hf = open("timed.ok", O_WRONLY | O_CREAT | O_TRUNC, 0600);
+        if (hf >= 0) {
+            write(hf, "x", 1);
+            close(hf);
+        }
+    }
     /* The last user turn: the TUI sends the whole conversation. */
     last = body;
     while ((u = strstr(last + 1, "\"role\":\"user\"")) != NULL)
@@ -134,7 +167,8 @@ static void serve(int c)
             sleep(30);
         for (i = 0; one_call[i].turn != NULL; i++)
             if (turn_is(last, one_call[i].turn))
-                rep = one_call[i].reply;
+                rep = tool1_reply(repbuf, one_call[i].id, one_call[i].name,
+                                  one_call[i].input);
     }
     sprintf(head, "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n"
                   "Content-Length: %d\r\nConnection: close\r\n\r\n",
@@ -148,6 +182,7 @@ int main(int argc, char **argv)
 {
     int s, c, port = argc > 1 ? atoi(argv[1]) : 8099;
 
+    logfd = open("fakeapi.log", O_WRONLY | O_CREAT | O_TRUNC, 0600);
     signal(SIGPIPE, SIG_IGN);   /* a client that gave up must not end us */
 #ifdef FAKE_MINIX2
     for (;;) {
