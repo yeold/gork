@@ -1,3 +1,31 @@
+gork (1.8) unstable; urgency=medium
+
+  * New: rebuildable test-VM recipes for every system in the tested table
+    that had only notes: 9front, Debian m68k, NetBSD 11.0 virt68k, SunOS
+    4.1.4, Dell Unix SVR4, AIX 4.3.3, HP-UX 10.20 and 11.11, Minix 2.0.4,
+    QNX 6.2.1, OS/2 Warp 4.52 and Warp 3 Connect, BeOS R5, OPENSTEP 4.2,
+    NeXTSTEP 3.3, AIX PS/2 1.3, Mac OS X 10.4 Tiger and DOS/Windows 1.x to
+    XP, with the shared testing/vm/lib helpers and docs/TODO-VMS.md listing
+    each fetch.sh, up.sh, provision.sh, README and what was verified.
+  * New: the MCP client answers the server-to-client requests for real:
+    `resources/list` and `resources/read` over the confined working
+    directory, `prompts/list` and `prompts/get` with built-in and skill
+    prompts, and `sampling/createMessage` through gork's own model.
+  * New: port gork to Nugget Linux 68K (a 4 MB Macintosh Plus), a HolyC
+    client for ZealOS, and Tru64 UNIX 5.1B in the ES40 emulator in
+    docs.
+  * Fixed: `relay.c` sets `SA_INTERRUPT` on SunOS 4 so the alarm interrupts
+    a slow read; `testing/fakeapi.c` and `testing/vmcheck.sh` work on AIX
+    PS/2 (MetaWare High C) and NeXTSTEP; `dostest.py` types the line editor
+    one key at a time; `grubtest.py` and `bareboxtest.py` expect the canned
+    `echo ok` command; the BeOS recipe sets VM_IMAGE before sourcing vm.sh;
+    `con.py` is renamed console.py (a reserved name on Windows).
+  * Changed: the CI pipeline is bounded with failFast, one matrix at a time,
+    five-build artifact retention, and the deleted gork-packages job is
+    documented.
+
+ -- Yeold <isac.selea@gmail.com>  Mon, 28 Dec 2026 14:41:51 +0100
+
 gork (1.7.3) unstable; urgency=medium
 
   * New: the MCP client requests a server makes of gork are answered for
