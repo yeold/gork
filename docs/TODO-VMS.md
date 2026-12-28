@@ -13,8 +13,10 @@ AIX 4.3.3 (`testing/vm/aix43/`), HP-UX 10.20 (`testing/vm/hpux10/`),
 HP-UX 11.11 (`testing/vm/hpux11/`), Minix 2.0.4
 (`testing/vm/minix2/`), OS/2 Warp 4.52 (`testing/vm/os2/`), OS/2 Warp 3
 Connect (`testing/vm/os2w3/`), OPENSTEP 4.2
-(`testing/vm/openstep/`) and BeOS R5
-(`testing/vm/beos/`): each has
+(`testing/vm/openstep/`), BeOS R5
+(`testing/vm/beos/`), NeXTSTEP 3.3 (`testing/vm/next33/`), AIX PS/2 1.3
+(`testing/vm/aixps2/`), Mac OS X 10.4 (`testing/vm/tiger/`) and
+DOS/Windows 1.x–XP (`testing/vm/doswin/`): each has
 fetch.sh, up.sh, provision.sh and a README (the NetBSD one also
 install.py, which drives sysinst; the SunOS 4, SVR4, HP-UX, Minix, QNX,
 OS/2 4.52 and OS/2 Warp 3 ones drive their installers too; OPENSTEP's
@@ -69,10 +71,10 @@ generic and can be shared from `testing/vm/lib/`.
 | OS/2 Warp 4.52 | QEMU | **Done**: [testing/vm/os2/](../testing/vm/os2/README.md) — CP2 Refresh two-CD install driven from a blank disk by install.py (text LVM walk, PM wizard dialogs and service checkboxes, GRADD trap worked around through recovery and a CONFIG.SYS rewrite to text-mode CMD), EMX 0.9d fix 04 and PDCurses 3.4 from an xfer ISO, native gcc 2.8.1 build, batch, fake MCP and TUI checks pass |
 | OS/2 Warp 3 Connect | QEMU | **Done**: [testing/vm/os2w3/](../testing/vm/os2w3/README.md) — Blue Spine boot floppies (Disk0/Disk1) and Installation CD, text installer (Advanced, predefined partition, HPFS), PM installer driven by screendump/PS/2 mouse (System Configuration, Printer, Features, Advanced Options, Networking, TCP/IP product, No Adapter), recovery command line copies the fixed CONFIG.SYS (IBMIDECD.FLT for the CD, text-mode CMD), PCNTND driver from Warp 4.52 and MPTN SETUP.CMD, EMX 0.9d fix 04 and PDCurses 3.4 over an xfer ISO, native gcc 2.8.1 build, batch, fake MCP and TUI checks pass |
 | OPENSTEP 4.2 | 86Box | **Done**: [testing/vm/openstep/](../testing/vm/openstep/README.md) — WinWorld User/Developer ISOs and floppies, 86Box 6.0 (shared `testing/vm/86box/Containerfile`) with pcnetpci on SLiRP telnet 2323, graphical install as README notes (EIDE ATAPI beta driver, Dual_EIDE table, Developer packages, text console, root/gork42, AMDPCnet32, rc.local network), mawk 1.3.3, ncurses 4.2, NeXT terminfo, `cc -posix -DGORK_TUI -DGORK_MCP -DGORK_NO_ACP` build and `testing/vmcheck.sh` pass |
-| NeXTSTEP 3.3 | 86Box | Graphical and floppy driven: notes (an Adaptec 1542C for disk and CD, WD8013EBT that passes no TCP; no telnet, files on a data ISO) |
-| AIX PS/2 1.3 | 86Box (PS/2 Model 80) | Floppies: notes |
-| Mac OS X 10.4 | QEMU `mac99` | Graphical, driven by screenshots and a calibrated mouse: notes |
-| DOS, Windows 1.x to XP | QEMU, DOSBox-X | Partly in [testing/](../testing/) already (`dostest.py`, `wintest.py`); the images themselves: notes |
+| NeXTSTEP 3.3 | 86Box | **Done**: [testing/vm/next33/](../testing/vm/next33/README.md) — 86Box `p55t2p4`, archive.org ISOs and floppies (an Adaptec 1542C disk/CD, WD8013EBT SLiRP, console on screenshots and keys, COM1 `File (COM)` to `/vm/ser.out`), data ISO with mawk and ncurses 4.2, guest rebuild, `testing/vmcheck.sh` passes (11 of 11) |
+| AIX PS/2 1.3 | 86Box (PS/2 Model 80) | **Done**: [testing/vm/aixps2/](../testing/vm/aixps2/README.md) — 86Box Model 80 with the archive.org floppy media and NVRAM, source floppy in and result tar out on `/dev/rfd0`, MetaWare High C build (with `aixps2.c`'s curses `timeout()`), `testing/vmcheck.sh` passes (11 of 11) |
+| Mac OS X 10.4 | QEMU `mac99` | **Done**: [testing/vm/tiger/](../testing/vm/tiger/README.md) — QEMU mac99 G4 512 MB in podman with the archive.org retail DVD (Xcode 2), ssh on 127.0.0.1:2328, graphical install as README notes, `cc` 4.0 build, `testing/vmcheck.sh` passes (11 of 11) |
+| DOS, Windows 1.x to XP | QEMU, DOSBox-X | **Done (FreeDOS and MS-DOS 6.22 re-run)**: [testing/vm/doswin/](../testing/vm/doswin/README.md) — fetch.sh (FreeDOS + packet drivers, MS-DOS/DR-DOS floppies, archive.org 9x/NT CDs; WinWorldPC media table with hashes), prep/run/reg scripts for MS-DOS, Win 1.x–3.x, 9x, NT 3.1–XP and the 16-bit build, `testing/dostest.py` passes on FreeDOS 1.3 and MS-DOS 6.22 with the 1.7.3 build; the other rows are hand notes in the progress log and `testing/wintest.py`/`winspxtest.py` run on Windows or Wine |
 
 UnixWare 2.1.2 and QNX 4.25 stopped at a licence key and need no
 directory.

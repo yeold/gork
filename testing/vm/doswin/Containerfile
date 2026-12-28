@@ -1,0 +1,10 @@
+# DOS and Windows (1.x to XP) test image: QEMU on a minimal base, with the
+# tools the prep scripts and dostest.py need (7z, mtools, cabextract,
+# netpbm), plus the cross compilers for dosbuild.sh and winbuild.sh so
+# provision.sh can build both zips here.
+FROM debian:bookworm-slim
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      qemu-system-x86 qemu-utils genisoimage mtools p7zip-full cabextract \
+      netpbm python3 curl ca-certificates make bzip2 zip unzip \
+      gcc-mingw-w64-i686 \
+ && rm -rf /var/lib/apt/lists/*
