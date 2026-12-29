@@ -58,7 +58,7 @@ machine.
 | NetBSD 11.0 on m68k (virt68k) | QEMU's m68k `virt` machine, 256 MB (the kernel panics at boot with 1 GB), over ssh; fake API on the same machine, and Qwen in LM Studio across the LAN | A real 68k machine (mac68k, amiga, atari, hp300) |
 | OpenBSD 7.9 on SPARC64 | QEMU, batch checks | The TUI; a real machine |
 | Mac OS X 10.4 (PowerPC) | QEMU's mac99 (a G4), over ssh; fake API on the same machine, and Qwen in LM Studio across the LAN | Real PowerPC Macs; Terminal.app; Tiger on Intel |
-| macOS | GitHub's runner: the suite | The TUI; Intel Macs; releases between 10.4 and 26 |
+| macOS | GitHub's Intel runner (`macos-15-intel`): the suite on the x86_64 slice, and `lipo` confirming both slices of the universal binary | The TUI; real Mac hardware; releases between 10.4 and 26 |
 
 SuSE 8.1, Haiku, NetBSD 10.1 and openSUSE are the Unix results that did
 not come from an emulator.
