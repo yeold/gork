@@ -99,7 +99,7 @@ of `testing/looptest.py`.
 | Plan 9 | 9front 11952 (2026), through APE (`pcc`), in QEMU: batch mode only | | The TUI: no curses on Plan 9; Bell Labs' 4th edition: untested |
 | Haiku | R1/beta6 | | Older releases: may work, untested |
 | BeOS | R5 (2000; the free Personal Edition, gcc 2.9 from the 5.0.1 developer tools), with ncurses 5.9 built there, in QEMU | | BONE, 5.0.3: untested |
-| macOS | Mac OS X 10.4 Tiger on PowerPC (2005, gcc 4.0 from Xcode 2.0, system ncurses 5.4), in QEMU | 26.6 on arm64 (Apple clang 21) | 10.0 to 10.3: untested |
+| macOS | Mac OS X 10.4 Tiger on PowerPC (2005, gcc 4.0 from Xcode 2.0, system ncurses 5.4), in QEMU | 26.6 on arm64 (Apple clang 21); 15 on Intel, where GitHub Actions builds the universal package and runs the suite | 10.0 to 10.3: untested |
 | Windows (native, experimental; the `win32-legacy` package) | Windows NT 3.1 (1993), with `gorknt3.exe` from the same package; `gork.exe` from NT 3.51 and the first Windows 95 (both 1995), each with `msvcrt.dll` added. Built with MinGW, PDCurses and Winsock 1.1 | Windows 95 OSR2, NT 4.0, 98 SE, Me, 2000, XP SP3, 11, Server 2025; Wine 10 | |
 | Windows (Cygwin; the `win32` package) | Cygwin 3.6 on Windows Server 2025 (gcc 14, ncurses 6.5) | | 64-bit Windows 10 and later only. The unpacked package is tested on GitHub's Windows runner with no Cygwin on `PATH`: the suite, and the TUI in a console |
 | DOS, 32-bit (experimental; the `dos` package) | MS-DOS 3.30 (1988), with DJGPP, PDCurses and Watt-32, 386 or better | MS-DOS 4.01 and 6.22, DR-DOS 7.03, FreeDOS 1.3; in a DOS box under Windows 1.04 (1987, on MS-DOS 3.30), 2.03 and 2.11 (on MS-DOS 4.01), 3.0 and 3.1 (386 enhanced mode) | MS-DOS 2 and Windows/386 2.11: use the 16-bit build (DJGPP needs DOS 3) |
@@ -126,7 +126,9 @@ checks included. The oldest Linux and BSD systems are compiled by hand.
 [docs/BUILD.md](docs/BUILD.md) has the instructions for every system
 here, [docs/TODO-OSES.md](docs/TODO-OSES.md) the ones still to try, and
 [docs/TODO-REAL.md](docs/TODO-REAL.md) the ones that have only met an
-emulator and want a run on real hardware. ZealOS, the TempleOS fork with
+emulator and want a run on real hardware. The test machines behind the
+DOS, Windows, Unix and other emulator rows can be rebuilt from
+[testing/vm/](testing/vm/) ([docs/TODO-VMS.md](docs/TODO-VMS.md)). ZealOS, the TempleOS fork with
 a TCP/IP stack, is not a gork build: a small HolyC client in
 [zealos/](zealos/) speaks the same Messages API and runs the same
 `read_file`, `write_file` and `list_dir` tools
@@ -742,8 +744,9 @@ interrupt it too.
 [docs/HACKING.md](docs/HACKING.md) has the layout of the source, how the
 loop works, how to add a tool and how to run the tests;
 [docs/TODO-FEATURES.md](docs/TODO-FEATURES.md) lists planned features and
-build flags; [CONTRIBUTING.md](CONTRIBUTING.md) says how to send reports
-and changes.
+build flags; [docs/TODO-VMS.md](docs/TODO-VMS.md) the recipes that rebuild
+the test VMs under [testing/vm/](testing/vm/);
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to send reports and changes.
 
 ## Licence
 

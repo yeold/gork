@@ -324,7 +324,8 @@ untested.
 Releases carry `gork-<version>-macos.pkg`, which installs
 `/usr/local/bin/gork`, and `gork-<version>-macos.tar.gz` with the same
 binary: for Apple silicon and Intel, macOS 11 or later, built by GitHub
-Actions. Neither is signed, so macOS asks before it opens one that a
+Actions on its Intel `macos-15-intel` runner (one clang build with
+`-arch arm64 -arch x86_64`, so the binary is universal). Neither is signed, so macOS asks before it opens one that a
 browser downloaded: right-click the package and choose Open, or run
 `xattr -d com.apple.quarantine` on the file.
 

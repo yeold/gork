@@ -38,7 +38,7 @@ building on each system.
 | `gork-<v>-mac68k.zip` (`gork.bin` as MacBinary, and `gork.dsk`) | Jenkins, `macbuild.sh` (Retro68, from a pinned commit) | `testing/mactest.py`: System 7.5.3 in Basilisk II, sixteen checks; run only when the agent's cache holds a Mac ROM, so the package is built either way. New in 2026-11-02: until `aacbefe` the stage built into the cache and never reached `out/` (see "Making a release", step 6) |
 | `gork-<v>-kolibrios.zip` (`gork.kex`) | Jenkins, `kobuild.sh` (kos32-gcc, from a pinned release) | `testing/kostest.py`: the LiveCD in QEMU, a tool_use round trip, the TUI and the resolver |
 | `gork-<v>-win32.zip` (Cygwin) | GitHub Actions, `cygpack.sh` | `testing/cygpacktest.py` |
-| `gork-<v>-macos.pkg`, `-macos.tar.gz` (universal, unsigned) | GitHub Actions | `testing/looptest.py` |
+| `gork-<v>-macos.pkg`, `-macos.tar.gz` (universal, unsigned) | GitHub Actions (`macos-15-intel`, Intel; `-arch arm64 -arch x86_64`, checked with `lipo`) | `testing/looptest.py` on the x86_64 slice |
 
 The Linux binaries are static glibc ones. They resolve host names without
 the system's libc all the same (tried on Alpine, which has none).
