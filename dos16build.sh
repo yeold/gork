@@ -27,8 +27,8 @@ get $OW ow-snapshot.tar.xz e6aa1b1e40ac8bbf97658d2c70fff8a4242d6ca4a1c60806f2baa
 get $WT watt-32.tar.gz fa02b4efd42160177a2208482877343b335a925eaded354352e5160fbd3f1022
 get $PD PDCurses-3.9.tar.gz 590dbe0f5835f66992df096d3602d0271103f90cf8557a5d124f693c2b40d7ec
 
-if [ ! -d "$WORK/ow" ]; then
-    mkdir "$WORK/ow"
+if [ ! -x "$WORK/ow/binl64/wmake" ]; then
+    rm -rf "$WORK/ow" && mkdir "$WORK/ow"
     tar xJf "$WORK/ow-snapshot.tar.xz" -C "$WORK/ow" ./binl64 ./h ./lib286
 fi
 WATCOM=$WORK/ow

@@ -20,7 +20,9 @@ testing/vm/doswin/fetch.sh base         # FreeDOS, MS-DOS 6.22/DR-DOS floppy 1
 testing/vm/doswin/fetch.sh all          # also the archive.org Windows CDs
 testing/vm/doswin/provision.sh          # build dos.zip, run dostest on FreeDOS
 testing/vm/doswin/up.sh                 # shell in the container (media /vm, repo /vm/src)
-testing/vm/doswin/up.sh sh reg.sh /vm/out/gork-1.7.3-dos.zip
+testing/vm/doswin/up.sh bash /vm/src/testing/vm/doswin/regall.sh
+                                        # build both zips, run reg.sh and reg16.sh
+testing/vm/doswin/up.sh bash /vm/src/testing/vm/doswin/reg.sh /vm/out/gork-1.8-dos.zip
 ```
 
 `$GORK_VM/doswin` (default `~/.cache/gork-vm/doswin`) is the VM directory,
@@ -29,7 +31,10 @@ mounted at `/vm` in the container `gork-vm-doswin` (image
 mtools, cabextract, netpbm, python3, the DJGPP download tools and i686
 mingw-w64 for `winbuild.sh`); this repository is mounted at `/vm/src`.
 The scripts keep the paths the images were built with: `/vm/DIR/` for each
-VM, `/vm/mon.sock` for the QEMU monitor, `/vm/stop` to stop a run loop.
+VM, `/vm/mon.sock` for the QEMU monitor, `/vm/stop` to stop a run loop;
+the scripts themselves are in the repository, at
+`/vm/src/testing/vm/doswin/` inside the container (the hand volume had
+them at `/vm`).
 `m.py` drives the monitor (`key`, `type`, `shot` PNG, `text`);
 `fake98.py`/`fake95.py` are the fake APIs for the 9x runs; `reg.sh`,
 `reg16.sh`, `regq.sh` run the DOS matrix after building both zips.
@@ -123,14 +128,28 @@ that hand matrix were all with the released v0.10-beta / v1.0 `gork.exe`.
 
 ## What was verified when
 
+On 2026-12-29 against this tree (1.8): the media from the hand volume
+`w98vm` (`w31`, `wold`, `relay`) were copied into `$GORK_VM/doswin` and
+`fetch.sh base` was run; the container image built from `Containerfile`
+(now with `xz-utils`, which `dos16build.sh` needs) and built both
+`gork-1.8-dos.zip` and `gork-1.8-dos16.zip`.  `reg.sh` printed `all DOS
+checks passed` for all nine 32-bit configurations (FreeDOS 1.3 with SPX
+through gork-relay, MS-DOS 6.22, 4.01, 3.30, Windows 3.1 on 6.22, 3.0 on
+6.22, 2.11 on 4.01, 2.03 on 4.01, 1.04 on 3.30) and `reg16.sh` for all
+seven 16-bit ones (FreeDOS 1.3 and its DHCP run, MS-DOS 3.30, 6.22,
+Windows 2.11/386 on 4.01, 1.04 on 3.30, 3.1 on 6.22).  The 32-bit
+Windows 1.04 row failed once in `check_stream` — after `check_run` the
+guest took no more keys for that check — and passed when run again.
+The Windows 95/98/Me/NT/2000/XP rows, the graphical installs and
+DOSBox-X were not re-run: their CDs are not in the hand volume, and
+`fetch.sh win` was not run.  Their scripts are the ones from the hand
+volume; the old hand matrix results for them are in the progress log
+(memory-bank on dev).
+
 On 2026-12-28 against this tree (1.7.3): `fetch.sh base` downloaded and
 checksum-verified all seven base files; the container image built from
 `Containerfile`; `provision.sh` built
 `/vm/out/gork-1.7.3-dos.zip` with `dosbuild.sh` and ran `dostest.py` on
-FreeDOS 1.3 — `all DOS checks passed` (10 checks, including the TUI and
-the timeout).  The same zip with `GORK_DOS_FLOPPY` set to MS-DOS 6.22's
-disk 1 also printed `all DOS checks passed`.  The Windows installs, the
-old-Windows rows and the 16-bit/DOSBox-X runs were not repeated for this
-recipe; their scripts and notes were moved here from the hand volume
-`w98vm` unchanged.  `fetch.sh win` was not run (the files are large);
-`fetch.sh base` was.
+FreeDOS 1.3 — `all DOS checks passed`.  The same zip with
+`GORK_DOS_FLOPPY` set to MS-DOS 6.22's disk 1 also printed `all DOS
+checks passed`.

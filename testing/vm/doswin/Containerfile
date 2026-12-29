@@ -5,6 +5,6 @@
 FROM debian:bookworm-slim
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       qemu-system-x86 qemu-utils genisoimage mtools p7zip-full cabextract \
-      netpbm python3 curl ca-certificates make bzip2 zip unzip \
+      netpbm python3 curl ca-certificates make bzip2 xz-utils zip unzip \
       gcc-mingw-w64-i686 \
  && rm -rf /var/lib/apt/lists/*
