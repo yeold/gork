@@ -2,7 +2,10 @@
 # tools the prep scripts and dostest.py need (7z, mtools, cabextract,
 # netpbm), plus the cross compilers for dosbuild.sh and winbuild.sh so
 # provision.sh can build both zips here.
-FROM debian:bookworm-slim
+# debian:stable, not bookworm: bookworm's gcc-mingw-w64 is gcc 12, which
+# lacks -mcrtdll=crtdll and so cannot build gorknt3.exe (winbuild.sh);
+# Jenkins builds the Windows zips in debian:stable for the same reason.
+FROM debian:stable-slim
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       qemu-system-x86 qemu-utils genisoimage mtools p7zip-full cabextract \
       netpbm python3 curl ca-certificates make bzip2 xz-utils zip unzip \

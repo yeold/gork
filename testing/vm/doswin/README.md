@@ -27,7 +27,7 @@ testing/vm/doswin/up.sh bash /vm/src/testing/vm/doswin/reg.sh /vm/out/gork-1.8-d
 
 `$GORK_VM/doswin` (default `~/.cache/gork-vm/doswin`) is the VM directory,
 mounted at `/vm` in the container `gork-vm-doswin` (image
-`gork-vm-doswin` from `Containerfile`: Debian bookworm QEMU x86, 7z,
+`gork-vm-doswin` from `Containerfile`: Debian stable QEMU x86, 7z,
 mtools, cabextract, netpbm, python3, the DJGPP download tools and i686
 mingw-w64 for `winbuild.sh`); this repository is mounted at `/vm/src`.
 The scripts keep the paths the images were built with: `/vm/DIR/` for each
