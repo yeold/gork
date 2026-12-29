@@ -27,7 +27,11 @@ make -f Makefile.dj CC=i586-pc-msdosdjgpp-gcc PDCURSES=/path/to/pdcurses \
 on another DOS whose boot floppy image `GORK_DOS_FLOPPY` names
 (`GORK_DOS_SMALL_DISKS=1` as well for MS-DOS 3.30, 4.01 and DR-DOS 7.03,
 which read only disks laid out the old way, and `GORK_DOS_FAT12=1` instead for MS-DOS
-2).
+2).  The whole matrix below — the DOS versions, the Windows 1.x–3.x DOS
+boxes, the 16-bit build — is rebuilt by
+[testing/vm/doswin/](../../testing/vm/doswin/README.md): `reg.sh` runs the
+nine 32-bit configurations and `reg16.sh` the seven 16-bit ones, and its
+README lists the media.
 
 **Under Windows 3.0 and 3.1** the DOS `gork.exe` runs in a DOS box, in 386
 enhanced mode: Windows provides the protected mode there, so `CWSDPMI.EXE`
@@ -73,7 +77,7 @@ compiled with [Open Watcom](https://github.com/open-watcom/open-watcom-v2)
 for real mode and the large memory model: it needs no 386, no DPMI and no
 `CWSDPMI.EXE`, only DOS, a packet driver and about 400K of free memory.
 `sh dos16build.sh` downloads the compiler and builds Watt-32 and PDCurses
-for it, on x86-64 Linux. What 640K and a 16-bit `int` change
+for it, on x86-64 Linux (needs `curl`, `xz`, `tar` and `zip`). What 640K and a 16-bit `int` change
 (`GORK_DOS16` in the source):
 
 - No block of memory passes 64K and cJSON prints at most 32K, so the

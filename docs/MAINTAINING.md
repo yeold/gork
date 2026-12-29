@@ -157,11 +157,16 @@ and a gork-relay binary for the SPX check
 (`GORK_RELAY`; with `GORK_DOS_ODI`, Novell's ODI stack instead of PDIPX,
 or with `GORK_DOS_IPXCOM`, an `IPX.COM` that WSGEN made),
 and an address by DHCP (`GORK_DOS_DHCP`). Jenkins runs it on FreeDOS only, with a gork-relay built by `testing/getrelay.sh`, and the 16-bit zip with DHCP; the others need media
-that cannot be put in a repository. Before a release, the 32-bit zip was
-last run on MS-DOS 3.30, 4.01 and 6.22, DR-DOS 7.03 and under Windows 1.04, 2.03, 2.11,
-3.0 and 3.1, and the 16-bit one on MS-DOS 2.11 (Compaq's, from WinWorldPC), 3.30 and
-6.22, DR-DOS 7.03 and under Windows
-1.04, 2.11/386 and 3.1.
+that cannot be put in a repository. The media and the scripts for that
+matrix are in [testing/vm/doswin/](../testing/vm/doswin/README.md):
+`reg.sh` runs the nine 32-bit configurations and `reg16.sh` the seven
+16-bit ones. With the 1.8 build both zips passed all of them — the
+32-bit one on FreeDOS 1.3 (with SPX), MS-DOS 3.30, 4.01 and 6.22 and
+under Windows 1.04, 2.03, 2.11, 3.0 and 3.1; the 16-bit one on FreeDOS
+1.3 (and its DHCP run), MS-DOS 3.30 and 6.22 and under Windows 1.04,
+2.11/386 and 3.1. Earlier runs also covered DR-DOS 7.03, plain MS-DOS
+2.11 and standard mode for the Windows 3.x boxes; the Windows 95 to XP
+rows were run by hand (the same README says what was verified when).
 
 The old Windows and Unix systems in the README's table were tried by hand
 in QEMU; [TODO-REAL.md](TODO-REAL.md) lists what that leaves unproven.

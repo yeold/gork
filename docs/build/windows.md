@@ -20,6 +20,11 @@ and on the Windows of GitHub's runners, and the TUI under Wine, and the release 
 reported working on Windows 11, TUI included. Windows Vista to 10 were
 not tried; XP and 11, on either side of them, work.
 
+The media, the prep and run scripts and the notes for those hand-run
+Windows and DOS-box machines are in
+[testing/vm/doswin/](../../testing/vm/doswin/README.md); its README also
+records which rows were last re-run and how.
+
 **Windows NT 3.1 and 3.5** take `gorknt3.exe`, which is in the same zip.
 They refuse a program marked for Windows 4.0, as `gork.exe` is, and no
 `msvcrt.dll` helps them: the one of a later Windows does not load there.
