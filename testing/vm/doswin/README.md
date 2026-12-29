@@ -128,6 +128,25 @@ that hand matrix were all with the released v0.10-beta / v1.0 `gork.exe`.
 
 ## What was verified when
 
+On 2026-12-29 against this tree (1.8), the unattended Windows rows:
+Windows NT 4.0 Workstation, Windows 2000 Professional and Windows XP
+Professional SP3 were installed fresh in QEMU from the archive.org CDs
+(`fetch.sh win`) using `prepnt.py` and `prepnt5.py`, with the
+`win32-legacy` zip built by `winbuild.sh` in the Containerfile (now on
+`debian:stable`, whose mingw-w64 can build `gorknt3.exe`).  Each passed
+the hand batch round trip (`TNT.BAT` from a floppy, `fake98.py` on
+10.0.2.2:8098): `--version` = `gork 1.8`, the ten tool calls (both
+`read_file` spellings, `write_file`, `edit_file`, the refused escapes,
+`list_dir`, `echo hello`, `ver`, `dir /b`) and `PONG from the fake API`;
+and the TUI: trust prompt, `gork 1.8` title and header at `fake.local`,
+rules from GORK.md, reply, the write/edit/run approvals, those commands
+from the TUI, and `/quit` back to `C:\work>`.  NT 4 was installed with
+`runnt.sh -boot order=a` for the DOS phase and then `-boot order=c`
+(`-cpu pentium`, NE2000 at 0x300 IRQ 3); 2000 with `CPU=qemu32 ... -win2k-hack`
+and XP with `CPU=qemu32`, both unattended.  Windows 95/98/Me and NT
+3.1/3.51, DOSBox-X and some 3.x configurations were not re-run in this
+pass.
+
 On 2026-12-29 against this tree (1.8): the media from the hand volume
 `w98vm` (`w31`, `wold`, `relay`) were copied into `$GORK_VM/doswin` and
 `fetch.sh base` was run; the container image built from `Containerfile`
@@ -140,9 +159,8 @@ seven 16-bit ones (FreeDOS 1.3 and its DHCP run, MS-DOS 3.30, 6.22,
 Windows 2.11/386 on 4.01, 1.04 on 3.30, 3.1 on 6.22).  The 32-bit
 Windows 1.04 row failed once in `check_stream` — after `check_run` the
 guest took no more keys for that check — and passed when run again.
-The Windows 95/98/Me/NT/2000/XP rows, the graphical installs and
-DOSBox-X were not re-run: their CDs are not in the hand volume, and
-`fetch.sh win` was not run.  Their scripts are the ones from the hand
+Windows 95/98/Me and NT 3.x, the graphical installs there and
+DOSBox-X were not re-run: their scripts are the ones from the hand
 volume; the old hand matrix results for them are in the progress log
 (memory-bank on dev).
 
