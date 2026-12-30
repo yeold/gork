@@ -48,10 +48,15 @@ IPLN_LINK = bytes.fromhex(
     "00 00 00 0b 00 00 00 8f 03 fd 00 02 44 52 00")
 DNSL = bytes.fromhex("00 01 0a 00 02 03 01 2e 00 52")
 
-# gork's command lines, one at each prompt; set NAME=value as the prompt has it
+# gork's command lines, one at each prompt; set NAME=value as the prompt has it.
+# A line keyed "~" is typed into the running TUI (or the trust prompt just
+# before it), not at the outer prompt, so it has no chunk of its own.
 SCRIPT = [
     ("version", "--version"),
-    ("notui", "gork"),
+    ("tui", "gork"),
+    ("~", "y"),                          # trust prompt, before tui_init
+    ("~", "hi"),                         # a message in the TUI
+    ("~", "/quit"),
     ("hello", "hello"),
     (None, 'set "GORK_DIR=%s"' % WORK),
     ("seed", "w1"),                     # a file for list_dir
@@ -237,9 +242,11 @@ def main():
         if "gork.out" in si else ""
     if os.environ.get("MACTEST_VERBOSE"):
         print(out)
-    # gork.out a part to each command line: what follows its prompt
+    # gork.out a part to each outer prompt line: what follows its prompt.
+    # The "~" lines are the TUI's keys and produce no outer prompt.
     part, rest = {}, out.split("\ngork> ")[1:]
-    for (key, _), chunk in zip(SCRIPT, rest):
+    outer = [(key, line) for key, line in SCRIPT if key != "~"]
+    for (key, _), chunk in zip(outer, rest):
         if key:
             part[key] = chunk
     p = lambda k: part.get(k, "")
@@ -268,7 +275,11 @@ def main():
     sub = get(w["sub"], "w1.txt") if "sub" in w else None
     checks = [
         ("--version", "gork " in p("version")),
-        ("batch mode only", "no TUI" in p("notui")),
+        ("the TUI starts, after the trust prompt",
+         "Trust this directory?" in p("tui")
+         and "Enter send" in p("tui") and "gork " in p("tui")),
+        ("a TUI reply in the pane", "PONG from the fake API" in p("tui")),
+        ("/quit returns to the Mac prompt", "==status 0" in p("tui")),
         ("a reply, over MacTCP", "PONG" in p("hello")),
         ("write_file: a SimpleText file, its lines ending in CR",
          outf is not None and outf.data == b"a\rb\r"

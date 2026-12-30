@@ -4,19 +4,26 @@
  * lines scrolled up, and one line typed at a time.  No scrollback, no
  * menus; the close box and Command-Q end the program.
  *
- * In place of Retro68's console (C++, and most of libstdc++ with it,
- * a megabyte), so that gork fits a Mac of its time.  gork's text is
- * UTF-8, the Mac's Mac Roman: what is written is shown in Mac Roman (a
- * `?` for what it lacks), and what is typed comes back as UTF-8.
+ * The TUI (mac/maccurses.c, through the con_tui_* calls) takes the same
+ * window for a cell screen with bold, dim and reverse cells, and reads
+ * keys from the event queue with con_getkey.  The batch grid is kept as
+ * it was and put back when the TUI ends.
+ *
+ * In place of Retro68's console (C++, and most of libstdc++ with it, a
+ * megabyte), so that gork fits a Mac of its time.  gork's text is UTF-8,
+ * the Mac's Mac Roman: what is written is shown in Mac Roman (a `?` for
+ * what it lacks), and what is typed comes back as UTF-8.
  */
 #include <Multiverse.h>
 #include <string.h>
 
 #include "console.h"
+#include "mackeys.h"
 #include "roman.h"
 
 #define MAXCOLS 132
 #define MAXROWS 60
+#define KQ     64
 
 static WindowPtr win;
 static short cols, rows, cw, lh, ascent;
@@ -25,6 +32,19 @@ static short len[MAXROWS];             /* chars in each row */
 static short row, col;                 /* where the next one goes */
 static unsigned long uc;               /* a UTF-8 character so far */
 static int utf8_left;                  /* its bytes still to come */
+
+/* the TUI's overlay on the window */
+static int tui_mode;
+static void (*tui_repaint)(void);
+
+/* keys: UTF-8 bytes and the MAC_KEY_* codes, in a small ring */
+static int kq[KQ];
+static int kqhead, kqtail;
+
+/* the colours of the TUI's cells */
+static RGBColor black = {0, 0, 0};
+static RGBColor white = {0xFFFF, 0xFFFF, 0xFFFF};
+static RGBColor gray = {0x8000, 0x8000, 0x8000};
 
 static void cell(short r, short c, Rect *rc)
 {
@@ -83,6 +103,204 @@ int con_init(void)
   if (rows > MAXROWS) rows = MAXROWS;
   return 0;
 }
+
+int con_tui_cols(void) { return cols; }
+int con_tui_rows(void) { return rows; }
+
+/* ------------------------------------------------------------------ */
+/* keys                                                               */
+/* ------------------------------------------------------------------ */
+
+static void kqput(int c)
+{
+  int next = (kqtail + 1) % KQ;
+
+  if (next == kqhead) return;           /* full: drop the newest */
+  kq[kqtail] = c;
+  kqtail = next;
+}
+
+static int kqget(void)
+{
+  int c;
+
+  if (kqhead == kqtail) return -1;
+  c = kq[kqhead];
+  kqhead = (kqhead + 1) % KQ;
+  return c;
+}
+
+/* One keyDown/autoKey as its UTF-8 bytes, or a MAC_KEY_* code. */
+static void key_event(EventRecord *ev)
+{
+  unsigned char c = (unsigned char) (ev->message & charCodeMask);
+  short code = (short) ((ev->message >> 8) & 0xff);
+  char u[3];
+  int i, n;
+
+  if (ev->modifiers & cmdKey) {
+    if (c == 'q' || c == 'Q') kqput(MAC_KEY_QUIT);
+    else if (c == '.') kqput(MAC_KEY_INTR);
+    return;                             /* other Command keys: ignored */
+  }
+  switch (code) {
+  case 36: case 76: kqput('\r'); return;       /* Return, keypad Enter */
+  case 48: kqput('\t'); return;
+  case 51: kqput(8); return;                   /* Delete (backspace) */
+  case 53: kqput(27); return;                  /* Esc */
+  case 115: kqput(MAC_KEY_HOME); return;
+  case 116: kqput(MAC_KEY_PPAGE); return;
+  case 117: kqput(MAC_KEY_DC); return;         /* forward delete */
+  case 119: kqput(MAC_KEY_END); return;
+  case 121: kqput(MAC_KEY_NPAGE); return;
+  case 123: kqput(MAC_KEY_LEFT); return;
+  case 124: kqput(MAC_KEY_RIGHT); return;
+  case 125: kqput(MAC_KEY_DOWN); return;
+  case 126: kqput(MAC_KEY_UP); return;
+  }
+  if (c >= 0x80) {                      /* Mac Roman: UTF-8 to gork */
+    n = roman_to_utf8(c, u);
+    for (i = 0; i < n; i++) kqput((unsigned char) u[i]);
+  } else
+    kqput((int) c);
+}
+
+/* One event: 1 if it asks the program to end. */
+static int event(EventRecord *ev)
+{
+  WindowPtr w;
+
+  switch (ev->what) {
+  case updateEvt:
+    w = (WindowPtr) ev->message;
+    SetPort(w);
+    BeginUpdate(w);
+    if (w == win) {
+      if (tui_mode && tui_repaint != NULL) tui_repaint();
+      else redraw();
+    }
+    EndUpdate(w);
+    SetPort(win);
+    break;
+  case mouseDown:
+    switch (FindWindow(ev->where, &w)) {
+    case inSysWindow: SystemClick(ev, w); break;
+    case inDrag: DragWindow(w, ev->where, &qd.screenBits.bounds); break;
+    case inGoAway: if (TrackGoAway(w, ev->where)) return 1; break;
+    case inContent: if (w != FrontWindow()) SelectWindow(w); break;
+    }
+    break;
+  }
+  return 0;
+}
+
+/* Every event waiting now: window ones handled, keys queued. */
+static void pump_events(void)
+{
+  EventRecord ev;
+
+  for (;;) {
+    if (!WaitNextEvent(everyEvent, &ev, 0, NULL)) break;
+    if (ev.what == keyDown || ev.what == autoKey) key_event(&ev);
+    else if (event(&ev)) kqput(MAC_KEY_QUIT);
+  }
+}
+
+int con_getkey(void)
+{
+  pump_events();
+  return kqget();
+}
+
+int con_interrupt(void)
+{
+  int c, i, n = 0, found = 0;
+  int keep[KQ];
+
+  pump_events();
+  while ((c = kqget()) >= 0) {
+    if (c == MAC_KEY_INTR) found = 1;
+    else if (n < KQ) keep[n++] = c;
+  }
+  for (i = 0; i < n; i++) kqput(keep[i]);
+  return found;
+}
+
+void con_idle(void)
+{
+  EventRecord ev;
+
+  if (win != NULL &&
+      WaitNextEvent(updateMask | mDownMask, &ev, 0, NULL)) {
+    if (event(&ev)) kqput(MAC_KEY_QUIT);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* the TUI's cells                                                    */
+/* ------------------------------------------------------------------ */
+
+void con_tui_begin(void (*repaint)(void))
+{
+  tui_mode = 1;
+  tui_repaint = repaint;
+}
+
+void con_tui_end(void)
+{
+  tui_mode = 0;
+  tui_repaint = NULL;
+  if (win != NULL) {
+    SetPort(win);
+    redraw();
+  }
+}
+
+void con_tui_clear(void)
+{
+  if (win == NULL) return;
+  SetPort(win);
+  RGBForeColor(&white);
+  PaintRect(&win->portRect);
+}
+
+void con_tui_cell(int r, int c, unsigned char ch, int style)
+{
+  Rect rc;
+
+  if (win == NULL) return;
+  SetPort(win);
+  cell((short) r, (short) c, &rc);
+  if (style & CON_STYLE_REVERSE) {
+    RGBForeColor(&black);
+    PaintRect(&rc);
+    RGBForeColor(&white);
+  } else {
+    RGBForeColor(&white);
+    PaintRect(&rc);
+    RGBForeColor((style & CON_STYLE_DIM) ? &gray : &black);
+  }
+  TextFace((style & CON_STYLE_BOLD) ? 1 /* bold */ : 0 /* normal */);
+  MoveTo(4 + c * cw, 2 + r * lh + ascent);
+  if (ch != ' ') DrawChar((char) ch);
+  TextFace(0);
+  RGBForeColor(&black);
+}
+
+void con_tui_cursor(int r, int c)
+{
+  Rect rc;
+
+  if (win == NULL || c < 0 || r < 0) return;
+  SetPort(win);
+  cell((short) r, (short) c, &rc);
+  rc.top = rc.bottom - 2;
+  InvertRect(&rc);
+}
+
+/* ------------------------------------------------------------------ */
+/* the batch console                                                  */
+/* ------------------------------------------------------------------ */
 
 static void newline(void)
 {
@@ -170,41 +388,6 @@ static void cursor(void)
   InvertRect(&rc);
 }
 
-/* One event: 1 if it asks the program to end. */
-static int event(EventRecord *ev)
-{
-  WindowPtr w;
-
-  switch (ev->what) {
-  case updateEvt:
-    w = (WindowPtr) ev->message;
-    SetPort(w);
-    BeginUpdate(w);
-    if (w == win) redraw();
-    EndUpdate(w);
-    SetPort(win);
-    break;
-  case mouseDown:
-    switch (FindWindow(ev->where, &w)) {
-    case inSysWindow: SystemClick(ev, w); break;
-    case inDrag: DragWindow(w, ev->where, &qd.screenBits.bounds); break;
-    case inGoAway: if (TrackGoAway(w, ev->where)) return 1; break;
-    case inContent: if (w != FrontWindow()) SelectWindow(w); break;
-    }
-    break;
-  }
-  return 0;
-}
-
-void con_idle(void)
-{
-  EventRecord ev;
-
-  if (win != NULL &&
-      WaitNextEvent(updateMask | mDownMask, &ev, 0, NULL))
-    event(&ev);
-}
-
 int con_readline(char *buf, unsigned long size)
 {
   EventRecord ev;
@@ -212,6 +395,7 @@ int con_readline(char *buf, unsigned long size)
   char c;
 
   if (win == NULL) return -1;
+  while (kqget() >= 0) ;                /* keys from a previous TUI poll */
   SetPort(win);
   cursor();
   for (;;) {

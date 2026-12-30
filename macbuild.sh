@@ -67,24 +67,25 @@ gver=$(sh version.sh)
 python3 barebox/rename.py "${X}gcc -E -Imac/include" "$B/gork/rename.h"
 CFLAGS="-ffreestanding -fno-builtin -nostdinc -isystem $(${X}gcc -print-file-name=include)
     -Ifwinclude -Imac/include -include $B/gork/rename.h -DGORK_MAC
+    -DGORK_TUI -DGORK_UNICODE
     -DGORK_VERSION=\"$gver\" -m68020 -fno-common -fno-strict-aliasing
     -fno-delete-null-pointer-checks -fno-math-errno -Os -Wall -W"
-for f in main relay notui cJSON/cJSON; do
+for f in main relay tui cJSON/cJSON; do
     ${X}gcc $CFLAGS -std=gnu89 -pedantic -c $f.c -o "$B/gork/$(basename $f).o"
 done
 for f in fwlibc barebox/libc; do
     ${X}gcc $CFLAGS -std=gnu99 -c $f.c -o "$B/gork/$(basename $f).o"
 done
 ${X}ld -r -T barebox/gork.lds -o "$B/gork/gork.o" \
-    "$B/gork"/main.o "$B/gork"/relay.o "$B/gork"/notui.o \
+    "$B/gork"/main.o "$B/gork"/relay.o "$B/gork"/tui.o \
     "$B/gork"/cJSON.o "$B/gork"/fwlibc.o "$B/gork"/libc.o
 
 # the Mac's half, and the program
-for f in glue console roman; do
+for f in glue console roman maccurses; do
     ${X}gcc -m68020 -Os -Wall -Wno-format-truncation -Wno-array-bounds -c mac/$f.c -o "$B/$f.o"
 done
 ${X}gcc -m68020 -Wl,--gc-sections "$B/glue.o" "$B/console.o" "$B/roman.o" \
-    "$B/gork/gork.o" -o "$B/gork.code.bin"
+    "$B/maccurses.o" "$B/gork/gork.o" -o "$B/gork.code.bin"
 "$RETRO68/bin/Rez" -I"$RETRO68/RIncludes" --copy "$B/gork.code.bin" \
     mac/gork.r -t APPL -c GoRk \
     -o "$B/pack/gork.bin" --cc "$B/pack/gork.dsk"

@@ -31,7 +31,7 @@
 #include <locale.h>
 #endif
 #if !defined(_WIN32) && !defined(GORK_DOS16) && !defined(GORK_KOLIBRI) && \
-    !defined(GORK_EFI)
+    !defined(GORK_EFI) && !defined(GORK_MAC)
 #include <termios.h>
 #endif
 #ifdef GORK_KOLIBRI
@@ -43,6 +43,9 @@
 #elif defined(GORK_PLAN9)
 /* ANSI escapes on /dev/cons, through the same subset. */
 #include "p9curses.h"
+#elif defined(GORK_MAC)
+/* Monaco 9 cells on QuickDraw, through the same subset. */
+#include "maccurses.h"
 #else
 #include <curses.h>
 #endif
@@ -661,8 +664,7 @@ void tui_end(void)
     /* the window stays, marked [Finished]: the answer is still there */
     kos_screen_end();
 #else
-#if defined(GORK_NO_FORK) || defined(GORK_EMX)   /* PDCurses: no alternate
-                                                    screen to switch back from */
+#if (defined(GORK_NO_FORK) || defined(GORK_EMX)) && !defined(GORK_MAC)
     clear();
     refresh();
 #endif
@@ -999,7 +1001,7 @@ void tui_suspend(void)
     return;
 #else
 #if !defined(_WIN32) && !defined(GORK_DOS16) && !defined(GORK_EMX) && \
-    !defined(GORK_EFI)
+    !defined(GORK_EFI) && !defined(GORK_MAC)
     struct termios t;
 #endif
 
@@ -1022,7 +1024,7 @@ void tui_suspend(void)
        control either. */
 #if !defined(_WIN32) && !defined(GORK_DOS16) && !defined(GORK_EMX) && \
     !defined(GORK_MINIX2) && !defined(GORK_NEXT) && !defined(GORK_BEOS) && \
-    !defined(GORK_EFI)
+    !defined(GORK_EFI) && !defined(GORK_MAC)
     if (tcgetattr(0, &t) == 0) {
         t.c_cc[VINTR] = 27;
         tcsetattr(0, TCSANOW, &t);

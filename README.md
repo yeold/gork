@@ -106,7 +106,7 @@ of `testing/looptest.py`.
 | UEFI (experimental; the `uefi` package) | UEFI 2.70 on x86-64, no operating system: `gorkx64.efi` from the UEFI shell, on the firmware's TCP/IP; EDK2's OVMF 2025.02, in QEMU. Batch mode and a TUI on the firmware's text console | arm64 (`gorkaa64.efi`), on EDK2's AAVMF in QEMU; U-Boot 2025.01 (arm64, in QEMU) and firmware with no TCP/IP of its own, on gork's own | Real PC firmware: untested |
 | barebox (experimental; the `barebox-arm64` package) | barebox 2026.09 on arm64, as a `gork` command built in, on gork's own TCP/IP: QEMU's `virt` machine. Batch mode only | | Real boards: untested |
 | GRUB (experimental; the `grub-x64`, `grub-aa64`, `grub-i386` and `grub-of` packages) | GRUB 2.14 as a `gork` command (a module), on gork's own TCP/IP, files written in RAM: x86-64 and arm64 UEFI (OVMF and AAVMF 2025.02, in QEMU), a BIOS PC over PXE (`grub-i386`: `gork.pxe`, fetched by the card's own ROM, with QEMU's TFTP server and an RTL8139), and PowerPC Open Firmware (`grub-of`: `gork-of.elf`, 32-bit big-endian IEEE 1275, fetched over TFTP under SLOF in QEMU's `pseries` machine, on `ofnet`). Batch mode only; a tool-use round trip on each | | Real hardware and distributions' own GRUBs: untested. A BIOS PC booted from disk has no card, since the PXE ROM is what provides one |
-| Classic Mac OS, 68k (experimental; the `mac68k` package) | System 7.5.3 (1994) on a 68020 or better, in Basilisk II: batch mode in a console window, MacTCP for the network. No TUI, no `run_command` and no MCP (there is no shell and no curses) | | A real Mac: untested. System 6, and MacTCP on a 68000 (a Mac Plus or SE): untested |
+| Classic Mac OS, 68k (experimental; the `mac68k` package) | System 7.5.3 (1994) on a 68020 or better, in Basilisk II: batch mode and a TUI on a QuickDraw console window, MacTCP for the network. No `run_command` and no MCP (there is no shell and no curses library) | | A real Mac: untested. System 6, and MacTCP on a 68000 (a Mac Plus or SE): untested |
 | KolibriOS (experimental; the `kolibrios` package) | The 2026 nightly LiveCD, in QEMU with an RTL8139: a tool_use round trip reading a file off the guest's own disk, in batch mode and in a TUI in a `console.obj` window. A [relay](#why-a-relay) is required (no TLS here). No `run_command` and no MCP (there is no shell) | | Real hardware: untested |
 | DOS, 16-bit (experimental; the `dos16` package) | MS-DOS 2.11 (1984, Compaq's), real mode, built with Open Watcom for the 8086 | MS-DOS 3.30, 6.22, DR-DOS 7.03, FreeDOS 1.3; in a DOS box under Windows 1.04, 2.11/386, 3.0 and 3.1, also in standard mode | An emulated 8086 and 286 (DOSBox-X), no real one. Small limits (below) |
 
@@ -169,10 +169,12 @@ There are two Windows packages:
 | `gork-<version>-win32.zip` | 64-bit Windows 10 and later. The Cygwin build, with the Cygwin DLLs it needs; start `gork.cmd` | yes | a POSIX shell, `bin\sh.exe` in the package |
 | `gork-<version>-win32-legacy.zip` | Windows 95 and NT 3.51 up to Windows 11: one small 32-bit `gork.exe`. `gorknt3.exe` beside it is the same for NT 3.1 and 3.5 | **no** (see [MCP servers](#mcp-servers)) | `cmd.exe` (`COMMAND.COM` on Windows 9x) |
 
-The TUI is in every package built for a system with curses (the firmware
-packages and `mac68k` are batch mode). MCP, ACP and A2A need `fork`: the
+The TUI is in every package built for a system with curses or a console
+screen of its own; the barebox and GRUB command builds and the UEFI
+`-nonet` serial package are batch mode. MCP, ACP and A2A need `fork`: the
 Linux, macOS and Cygwin packages have all three, the BSD packages all but ACP,
-and the DOS, `win32-legacy`, KolibriOS and firmware packages none of them.
+and the DOS, `win32-legacy`, `mac68k`, KolibriOS and firmware packages none
+of them.
 
 ## Why a relay
 

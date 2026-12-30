@@ -70,7 +70,7 @@
    given as /Volume/Folder/file, Volume:Folder:file to the Mac. */
 #ifdef GORK_MAC
 #define GORK_NO_FORK
-#define GORK_NO_TUI
+#define GORK_NO_MCP
 #define GORK_NO_RUN
 #endif
 
@@ -203,7 +203,8 @@ int   mkstemp(char *template);  /* stdlib.h hides it without _POSIX_C_SOURCE */
    console instead of a curses library: KolibriOS's console.obj
    (koscurses.c), UEFI's simple text console (eficurses.c) and Plan 9's
    /dev/cons with ANSI escapes (p9curses.c). */
-#if defined(GORK_KOLIBRI) || defined(GORK_EFI) || defined(GORK_PLAN9)
+#if defined(GORK_KOLIBRI) || defined(GORK_EFI) || defined(GORK_PLAN9) || \
+    defined(GORK_MAC)
 #define GORK_CURSES_SHIM
 #endif
 

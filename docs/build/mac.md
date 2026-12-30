@@ -5,9 +5,9 @@ has not yet met a real Mac. Released since 1.6, as
 `gork-<version>-mac68k.zip`.
 
 gork for System 7 on a 68k Mac (a 68020 or better) is a program with a
-console window, in batch mode, on MacTCP (or Open Transport's MacTCP).
-There is no shell on a Mac, so no `run_command`, and no TUI and no MCP,
-as on DOS.
+console window, in batch mode or a TUI, on MacTCP (or Open Transport's
+MacTCP).  There is no shell on a Mac, so no `run_command`, and no MCP, as
+on DOS; the TUI is gork's own (`maccurses.c`), over the QuickDraw window.
 
 ## Run
 
@@ -31,8 +31,13 @@ gork> quit
 `set NAME=value` and `unset NAME` set what gork would take from the
 environment (`GORK_DIR`, `GORK_CONFIG`, ...); words are parted by spaces,
 so quote one that has them. gork works in `GORK_DIR`,
-or the program's folder. Command-period interrupts; the close box and
-Command-Q quit. The window is in Mac Roman, and gork in UTF-8: what gork
+or the program's folder. Type `gork` alone for the TUI: the trust prompt
+first, then the chat pane (`Enter send | Up/Down history | PgUp/PgDn |
+/new /compact /effort /mcp /quit`), with bold, dim and reverse cells on
+the same Monaco 9 grid. The arrow, page, Home, End and forward-delete keys
+work; Esc aborts a reply, `/quit` (or ^D on an empty line) returns to the
+`gork>` prompt. Command-period interrupts; the close box and Command-Q
+quit. The window is in Mac Roman, and gork in UTF-8: what gork
 prints is shown in Mac Roman (a `?` where it has no such character), and
 what is typed reaches gork as UTF-8.
 
@@ -95,9 +100,11 @@ fetches System 7.5.3 from the Internet Archive into `$GORK_VM/mactest`
 gork with a `gork.in` in the Startup Items of that volume, and starts it in
 Basilisk II on its slirp network, where the fake API is 10.0.2.2. gork
 runs the script and turns the Mac off; its transcript and the files it
-wrote are read off the volume with machfs. Sixteen checks. Needs
-BasiliskII (Debian's `basilisk2`, in contrib), Xvfb, and Python's machfs
-and macresources.
+wrote are read off the volume with machfs. Eighteen checks, including the
+TUI (the trust prompt, a reply in the pane, `/quit`); the script's `~` lines
+are typed into the TUI, and the screen it showed is written to `gork.out`.
+Needs BasiliskII (Debian's `basilisk2`, in contrib), Xvfb, and Python's
+machfs and macresources.
 
 QEMU's `q800` starts System 7 from the CD, but not from a disk: a SCSI disk
 needs a driver on it, and Apple's tools will not put one on a disk they do
@@ -105,14 +112,17 @@ not know. Basilisk II starts from an HFS volume as it is.
 
 ## How it works
 
-As for barebox and GRUB: gork's half is `main.c`, `relay.c`, cJSON,
-`fwlibc.c` and `barebox/libc.c`, built against `fwinclude/` (and
+As for barebox and GRUB: gork's half is `main.c`, `relay.c`, `tui.c`,
+cJSON, `fwlibc.c` and `barebox/libc.c`, built against `fwinclude/` (and
 `mac/include/` for `stdint.h`) with every C library name made `gork_NAME`
 (`barebox/rename.py`) and joined into one object (`barebox/gork.lds`).
 `mac/glue.c`, built with Retro68's headers and C library, gives the calls
 of `barebox/bb.h` on the File Manager, the clock and its console window
 (`mac/console.c`, a QuickDraw window of Monaco 9), and those of `ip.h`
-on MacTCP in place of gork's own TCP/IP.
+on MacTCP in place of gork's own TCP/IP.  `maccurses.c`, built on the
+Mac's side over that window, is the curses subset the TUI calls: a cell
+grid, styles, keys from the event queue (`mackeys.h`), and a screen dump
+to `gork.out` when the TUI ends.
 Before each command line it puts gork's variables back as they were at
 the start, and comes back from `exit()` by `longjmp`. It moves the stack
 limit down 512K first, as a 68k Mac gives a program about 24K of stack.

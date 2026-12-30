@@ -151,6 +151,13 @@ void bb_console_write(const char *p, size_t n)
   out(p, n);
 }
 
+/* The TUI's screen, to the transcript (gork.out) only: maccurses.c calls
+   this when the TUI ends, so a test reads what the pane showed. */
+void mac_tui_out(const char *p, size_t n)
+{
+  if (transcript_fd >= 0) bb_write(transcript_fd, p, n);
+}
+
 /* ------------------------------------------------------------------ */
 /* memory                                                             */
 /* ------------------------------------------------------------------ */
@@ -793,20 +800,11 @@ const char *bb_tmpdir(void) { return app_dir; }
 /* the console                                                        */
 /* ------------------------------------------------------------------ */
 
-int bb_console_getc(void) { return -1; }
-
-/* Command-period, the Mac's interrupt */
+/* Command-period, the Mac's interrupt.  Keys stay in the console's queue:
+   the TUI's Esc and the keys typed while a reply arrives need them. */
 int bb_ctrlc(void)
 {
-  EventRecord ev;
-
-  SystemTask();
-  while (EventAvail(keyDownMask | autoKeyMask, &ev)) {
-    GetNextEvent(keyDownMask | autoKeyMask, &ev);
-    if ((ev.modifiers & cmdKey) && (ev.message & charCodeMask) == '.')
-      return 1;
-  }
-  return 0;
+  return con_interrupt();
 }
 
 /* ------------------------------------------------------------------ */
@@ -1294,27 +1292,74 @@ static char *read_script(void)
   return buf;
 }
 
+/* the script's next line, read as keys; gork.in's lines are UTF-8 (bb_open
+   turns a TEXT file from Mac Roman), and each ends in a newline for TUI */
+static char  *script_at;
+static char   key_line[2048];
+static size_t key_len, key_at;
+static int    next_line(char *line, size_t size);
+
+static int script_char(void)
+{
+  if (script_at == NULL) return -1;
+  if (key_at >= key_len) {
+    if (!next_line(key_line, sizeof key_line - 1)) return -1;
+    key_len = strlen(key_line);
+    key_line[key_len++] = '\n';
+    key_at = 0;
+  }
+  return (unsigned char) key_line[key_at++];
+}
+
+/* A key for the TUI: poll=1 only looks at the keyboard, so a scripted user
+   does not type the next line while the reply is still arriving (the TUI
+   drops keys typed then, as on any terminal). */
+int bb_console_key(int poll)
+{
+  int c;
+
+  if (script_at != NULL) {
+    if (poll) {
+      con_idle();                       /* still let the window update */
+      return -1;
+    }
+    c = script_char();
+    if (c >= 0) return c;
+    con_idle();
+    return -1;
+  }
+  c = con_getkey();                     /* the event queue: UTF-8 bytes */
+  if (c < 0) con_idle();
+  return c;
+}
+
+/* what the trust prompt and barebox's console read: a blocking key */
+int bb_console_getc(void)
+{
+  return bb_console_key(0);
+}
+
 /* the next line of the script (CR or LF ends it), or of the keyboard */
-static int next_line(char **script, char *line, size_t size)
+static int next_line(char *line, size_t size)
 {
   size_t n;
 
-  if (*script == NULL)
+  if (script_at == NULL)
     return con_readline(line, size) >= 0;
-  if (**script == '\0') return 0;
-  n = strcspn(*script, "\r\n");
+  if (*script_at == '\0') return 0;
+  n = strcspn(script_at, "\r\n");
   if (n >= size) n = size - 1;
-  memcpy(line, *script, n);
+  memcpy(line, script_at, n);
   line[n] = '\0';
-  *script += n;
-  if (**script == '\r') (*script)++;
-  if (**script == '\n') (*script)++;
+  script_at += n;
+  if (*script_at == '\r') script_at++;
+  if (*script_at == '\n') script_at++;
   return 1;
 }
 
 int main(void)
 {
-  char line[2048], path[PATHMAX], *argv[64], *script, *at;
+  char line[2048], path[PATHMAX], *argv[64], *script;
   int argc, shutdown = 0;
 
   /* a stack of 512K: gork keeps paths of 4K on it, and a 68k Mac gives
@@ -1324,7 +1369,8 @@ int main(void)
   if (con_init() != 0) return 1;
   find_app_dir();
 
-  at = script = read_script();
+  script = read_script();
+  script_at = script;
   if (script) {
     snprintf(path, sizeof path, "%s/gork.out", app_dir);
     transcript_fd = bb_open(path, O_WR | O_CRE | O_TRU, 0);
@@ -1334,7 +1380,7 @@ int main(void)
        "the options), set NAME=value, unset NAME, or quit.\n");
   for (;;) {
     outs("gork> ");
-    if (!next_line(&at, line, sizeof line)) break;
+    if (!next_line(line, sizeof line)) break;
     line[strcspn(line, "\r\n")] = '\0';
     if (script) {
       outs(line);
