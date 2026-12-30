@@ -1447,6 +1447,78 @@ def check_stream_local():
     print("ok: local streams that omit the ceremony")
 
 
+def check_openai_empty_turn():
+    """A model that says nothing leaves an empty assistant turn; it must not
+    go back in the OpenAI request (vLLM answers 400 'Invalid assistant
+    message' for content=None, tool_calls=None)."""
+    turns = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.0"
+
+        def do_POST(self):
+            req = json.loads(self.rfile.read(int(self.headers["content-length"])))
+            turns.append(req)
+            answer = "" if len(turns) == 1 else "fine"
+            reply(self, {"choices": [{"message": {"role": "assistant",
+                                                  "content": answer},
+                                      "finish_reason": "stop"}]})
+
+        def log_message(self, *a):
+            pass
+
+    srv = serve(H, 8112)
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = os.path.realpath(tmp)
+        os.makedirs(os.path.join(tmp, ".gork"))
+        with open(os.path.join(tmp, ".gork", "trusted"), "w") as f:
+            f.write(f"trust {tmp}\n")
+        with open(os.path.join(tmp, "k.conf"), "w") as f:
+            f.write("relay = 127.0.0.1:8112\nprotocol = openai\n"
+                    "path = /v1/chat/completions\nstream = no\n")
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.chdir(tmp)
+            os.environ.update(HOME=tmp, TERM="xterm", AGENT_HOST="fake.local",
+                              GORK_CONFIG=os.path.join(tmp, "k.conf"))
+            os.execv(BINARY, [BINARY])
+
+        out, step, deadline = b"", 0, time.time() + 25
+        while time.time() < deadline and step < 4:
+            r, _, _ = select.select([fd], [], [], 0.1)
+            if r:
+                try:
+                    out += os.read(fd, 4096)
+                except OSError:
+                    break
+            if step == 0 and b"Enter send" in out:
+                os.write(fd, b"hi\r")
+                step = 1
+            elif step == 1 and b"without saying anything" in out:
+                os.write(fd, b"again\r")
+                step = 2
+            elif step == 2 and b"fine" in out:
+                step = 3
+            elif step == 3 and idle_after(out, b"fine"):
+                os.write(fd, b"/quit\r")
+                step = 4
+        if step < 4:
+            kill_gork(pid)
+        status = reap(pid, fd)
+    srv.shutdown()
+
+    text = out.decode(errors="replace")
+    assert step == 4, (step, text[-2000:])
+    assert os.waitstatus_to_exitcode(status) == 0
+    assert len(turns) == 2, turns
+    msgs = turns[1]["messages"]
+    bad = [m for m in msgs if m.get("role") == "assistant" and
+           not m.get("tool_calls") and not m.get("content")]
+    assert not bad, msgs
+
+    print("ok: an empty assistant turn is left out of an OpenAI request")
+
+
 def check_tui_stream():
     """In the TUI a reply is asked for as a stream and shows as it comes:
     the first words are on the screen while the rest is still on its way."""
@@ -2771,6 +2843,7 @@ run(check_chunked)
 run(check_stream)
 run(check_stream_openai)
 run(check_stream_local)
+run(check_openai_empty_turn, "TUI")
 run(check_tui_stream, "TUI")
 run(check_auto_compact)
 run(check_tui_abort, "TUI")

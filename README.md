@@ -456,6 +456,10 @@ Anthropic key is never sent to another service. Everything else works the
 same: tools, skills, MCP servers and compacting. What differs:
 
 - No token limit is sent; the server's default applies.
+- An assistant turn with no text and no tool call (the model said nothing)
+  is left out of the request; vLLM rejects such a turn with HTTP 400
+  "Invalid assistant message".  vLLM's top-level error JSON is printed as
+  `gork: BadRequestError: ...` rather than raw JSON.
 - Effort goes out as `reasoning_effort`, with the same five names. Servers
   that know fewer levels may refuse `xhigh` or `max`.
 - Reasoning text a server returns beside the answer is dropped.

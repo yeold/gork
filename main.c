@@ -2201,7 +2201,8 @@ static cJSON *run_tools(cJSON *content)
     return results;
 }
 
-/* Report the API's own error JSON rather than a bare status code. */
+/* Report the API's own error JSON rather than a bare status code.  vLLM
+   puts message and type at the top level, Anthropic inside "error". */
 static void report_api_error(int status, const char *body)
 {
     cJSON *root, *err, *type, *msg;
@@ -2210,12 +2211,15 @@ static void report_api_error(int status, const char *body)
 
     root = cJSON_Parse(body);
     err  = cJSON_GetObjectItem(root, "error");
+    if (!cJSON_IsObject(err)) err = root;
     type = cJSON_GetObjectItem(err, "type");
     msg  = cJSON_GetObjectItem(err, "message");
 
-    if (cJSON_IsString(type) && cJSON_IsString(msg))
+    if (cJSON_IsString(msg) && cJSON_IsString(type))
         fprintf(stderr, "gork: %s: %s\n", type->valuestring,
                 msg->valuestring);
+    else if (cJSON_IsString(msg))
+        fprintf(stderr, "gork: %s\n", msg->valuestring);
     else
         fprintf(stderr, "gork: %s\n", body);
 
@@ -2450,7 +2454,13 @@ static int oa_convert(cJSON *out, cJSON *msg)
     }
 
     /* Text of a user turn goes after its tool results: those have to
-       follow the assistant's tool_calls directly. */
+       follow the assistant's tool_calls directly.  An assistant turn with
+       neither text nor calls (the model said nothing) is left out: vLLM
+       rejects it with 400 "Invalid assistant message". */
+    if (asst && txt.len == 0 && calls == NULL) {
+        buf_free(&txt);
+        return 0;
+    }
     if (asst || txt.len > 0) {
         m = oa_message(out, role->valuestring, txt.p, 0);
         if (m == NULL) goto fail;

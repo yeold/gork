@@ -21,8 +21,12 @@ gork (1.9) unstable; urgency=medium
     name when the data JSON has no `type`, starts content without
     `message_start`, finalizes blocks with no `content_block_stop`, keeps
     a tool call whose input is complete in `content_block_start`, and
-    accepts an OpenAI final chunk without a trailing newline.  The error
-    message names the missing end marker and suggests `stream = no`.
+    accepts an OpenAI final chunk without a trailing newline.  An empty
+    assistant turn (the model said nothing) is no longer sent back in an
+    OpenAI request, which vLLM refuses with HTTP 400 "Invalid assistant
+    message", and vLLM's top-level error JSON is printed as its message
+    rather than raw JSON.  The error message names the missing end marker
+    and suggests `stream = no`.
   * Fixed: the DOS/Windows test recipe.  The container builds on
     debian:stable so `winbuild.sh` can build gorknt3 (`-mcrtdll` needs
     gcc 13+), the Containerfile adds xz-utils for the Open Watcom archive,
