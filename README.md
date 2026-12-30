@@ -427,6 +427,16 @@ nothing locally.
 The same applies to any other server exposing an Anthropic-compatible
 `/v1/messages`.
 
+Local servers are sometimes loose about server-sent events.  gork takes a
+stream that ends at `message_stop` without the `message_delta` stop reason,
+accepts a last event with no trailing newline, uses the SSE `event:` name
+when the JSON has no `type`, keeps a tool call whose input is already
+complete in `content_block_start`, and finishes a block whose stop event
+never came.  If a server's stream has no end marker at all (`message_stop`
+or stop reason; for OpenAI `finish_reason` or `[DONE]`), gork still
+reports "the reply stopped before its end"; `stream = no` turns streaming
+off for that server.
+
 For a server that only speaks the **OpenAI** chat completions format
 (llama.cpp, Ollama, vLLM, OpenAI itself and the many services shaped like
 it), add `protocol = openai`. It is confirmed working, tool calls

@@ -2627,6 +2627,7 @@ static struct {
     cJSON     *block;           /* its content block that is open */
     cJSON     *calls;           /* OpenAI: the tool calls so far */
     char       finish[32];      /* OpenAI: finish_reason */
+    char       event[64];       /* SSE event: name, when data has no "type" */
     int        said, midline, printed, failed, done, oom;
 } st;
 
@@ -2652,6 +2653,7 @@ static void stream_reset(void)
     cJSON_Delete(st.calls);
     st.root = st.block = st.calls = NULL;
     st.finish[0] = '\0';
+    st.event[0] = '\0';
     st.sse = -1;
     st.said = st.midline = st.printed = st.failed = st.done = 0;
 }
@@ -2718,26 +2720,100 @@ static void set_string(cJSON *obj, const char *name, const char *value)
         cJSON_AddItemToObject(obj, name, v);
 }
 
+/* Make sure there is a message object to add blocks to.  Some local servers
+   start straight at content_block_start, without message_start. */
+static int stream_root(void)
+{
+    if (st.root != NULL) return 1;
+    st.root = cJSON_CreateObject();
+    if (st.root == NULL || cJSON_AddArrayToObject(st.root, "content") == NULL) {
+        st.oom = 1;
+        return 0;
+    }
+    return 1;
+}
+
+/* A content block with no content_block_start (a text delta first). */
+static int stream_open_text(void)
+{
+    if (st.block != NULL) return 1;
+    if (!stream_root()) return 0;
+    if (st.acc.p == NULL || st.sig.p == NULL) {
+        st.oom = 1;
+        return 0;
+    }
+    st.block = cJSON_CreateObject();
+    if (st.block == NULL ||
+        cJSON_AddStringToObject(st.block, "type", "text") == NULL ||
+        cJSON_AddStringToObject(st.block, "text", "") == NULL) {
+        cJSON_Delete(st.block);
+        st.block = NULL;
+        st.oom = 1;
+        return 0;
+    }
+    cJSON_AddItemToArray(cJSON_GetObjectItem(st.root, "content"), st.block);
+    st.acc.len = st.sig.len = 0;
+    st.acc.p[0] = st.sig.p[0] = '\0';
+    return 1;
+}
+
+/* Finish the open content block, as content_block_stop does; the stream's
+   end calls it too for a server that sends message_stop without it. */
+static void stream_finish_block(void)
+{
+    const char *type;
+    cJSON      *v, *in;
+
+    if (st.block == NULL) return;
+    type = str_of(st.block, "type");
+    if (strcmp(type, "text") == 0) {
+        set_string(st.block, "text", st.acc.p);
+        stream_text_end();
+    } else if (strcmp(type, "thinking") == 0) {
+        set_string(st.block, "thinking", st.acc.p);
+        if (st.sig.len > 0) set_string(st.block, "signature", st.sig.p);
+    } else if (strcmp(type, "tool_use") == 0) {
+        /* input_json_delta pieces replace the input; a server that puts the
+           whole input in content_block_start keeps it. */
+        in = cJSON_GetObjectItem(st.block, "input");
+        if (st.acc.len > 0) {
+            v = cJSON_Parse(st.acc.p);
+            if (!cJSON_IsObject(v)) {
+                cJSON_Delete(v);
+                v = cJSON_CreateObject();
+            }
+            if (v == NULL)
+                st.oom = 1;
+            else if (in != NULL)
+                cJSON_ReplaceItemInObject(st.block, "input", v);
+            else
+                cJSON_AddItemToObject(st.block, "input", v);
+        } else if (in == NULL) {
+            v = cJSON_CreateObject();
+            if (v == NULL) st.oom = 1;
+            else cJSON_AddItemToObject(st.block, "input", v);
+        }
+    }
+    st.block = NULL;
+}
+
 /* One event of the Messages API. */
 static void stream_anthropic(cJSON *ev)
 {
     const char *type = str_of(ev, "type"), *dt;
     cJSON      *v, *d, *u;
 
+    if (strcmp(type, "error") == 0) goto error;
     if (strcmp(type, "message_start") == 0) {
         cJSON_Delete(st.root);
-        st.root = cJSON_CreateObject();
-        if (st.root == NULL || cJSON_AddArrayToObject(st.root, "content") == NULL) {
-            st.oom = 1;
-            return;
-        }
+        st.root = NULL;
+        if (!stream_root()) return;
         u = cJSON_Duplicate(cJSON_GetObjectItem(
                 cJSON_GetObjectItem(ev, "message"), "usage"), 1);
         if (u != NULL) cJSON_AddItemToObject(st.root, "usage", u);
-    } else if (st.root == NULL) {
-        if (strcmp(type, "error") == 0) goto error;
-        return;                         /* nothing to add it to */
     } else if (strcmp(type, "content_block_start") == 0) {
+        if (st.block != NULL) stream_finish_block(); /* no stop before it */
+        if (!stream_root()) return;
         st.block = cJSON_Duplicate(cJSON_GetObjectItem(ev, "content_block"), 1);
         if (st.block == NULL) {
             st.oom = 1;
@@ -2746,15 +2822,24 @@ static void stream_anthropic(cJSON *ev)
         cJSON_AddItemToArray(cJSON_GetObjectItem(st.root, "content"), st.block);
         st.acc.len = st.sig.len = 0;
         st.acc.p[0] = st.sig.p[0] = '\0';
-        if (strcmp(str_of(st.block, "type"), "text") == 0) {
+        dt = str_of(st.block, "type");
+        if (strcmp(dt, "text") == 0) {
             dt = str_of(st.block, "text");
             if (buf_add(&st.acc, dt, strlen(dt)) != 0) st.oom = 1;
             stream_text(dt);
+        } else if (strcmp(dt, "thinking") == 0) {
+            dt = str_of(st.block, "thinking");
+            if (buf_add(&st.acc, dt, strlen(dt)) != 0) st.oom = 1;
         }
     } else if (strcmp(type, "content_block_delta") == 0) {
         d = cJSON_GetObjectItem(ev, "delta");
         dt = str_of(d, "type");
-        if (st.block == NULL) return;
+        if (st.block == NULL) {
+            if (strcmp(dt, "text_delta") == 0) {
+                if (!stream_open_text()) return;
+            } else
+                return;
+        }
         if (strcmp(dt, "text_delta") == 0) {
             dt = str_of(d, "text");
             stream_text(dt);
@@ -2771,29 +2856,9 @@ static void stream_anthropic(cJSON *ev)
         }
         if (buf_add(&st.acc, dt, strlen(dt)) != 0) st.oom = 1;
     } else if (strcmp(type, "content_block_stop") == 0) {
-        if (st.block == NULL) return;
-        dt = str_of(st.block, "type");
-        if (strcmp(dt, "text") == 0) {
-            set_string(st.block, "text", st.acc.p);
-            stream_text_end();
-        } else if (strcmp(dt, "thinking") == 0) {
-            set_string(st.block, "thinking", st.acc.p);
-            if (st.sig.len > 0) set_string(st.block, "signature", st.sig.p);
-        } else if (strcmp(dt, "tool_use") == 0) {
-            v = st.acc.len > 0 ? cJSON_Parse(st.acc.p) : NULL;
-            if (!cJSON_IsObject(v)) {   /* the tool reports what is missing */
-                cJSON_Delete(v);
-                v = cJSON_CreateObject();
-            }
-            if (v == NULL)
-                st.oom = 1;
-            else if (cJSON_GetObjectItem(st.block, "input") != NULL)
-                cJSON_ReplaceItemInObject(st.block, "input", v);
-            else
-                cJSON_AddItemToObject(st.block, "input", v);
-        }
-        st.block = NULL;
+        stream_finish_block();
     } else if (strcmp(type, "message_delta") == 0) {
+        if (!stream_root()) return;
         dt = str_of(cJSON_GetObjectItem(ev, "delta"), "stop_reason");
         if (*dt != '\0') set_string(st.root, "stop_reason", dt);
         u = cJSON_GetObjectItem(st.root, "usage");
@@ -2810,8 +2875,6 @@ static void stream_anthropic(cJSON *ev)
         }
     } else if (strcmp(type, "message_stop") == 0) {
         st.done = 1;
-    } else if (strcmp(type, "error") == 0) {
-        goto error;
     }
     return;
 
@@ -2885,18 +2948,37 @@ static void stream_openai(cJSON *ev)
 
 static void stream_line(char *l)
 {
-    cJSON *ev;
+    cJSON *ev, *v;
+    char  *e;
 
-    if (strncmp(l, "data:", 5) != 0) return;    /* event:, comments, blanks */
+    if (strncmp(l, "event:", 6) == 0) {
+        e = l + 6;
+        while (*e == ' ' || *e == '\t') e++;
+        if (strlen(e) >= sizeof st.event) e[sizeof st.event - 1] = '\0';
+        strcpy(st.event, e);
+        return;
+    }
+    if (strncmp(l, "data:", 5) != 0) return;    /* comments, blanks */
     l += 5;
     while (*l == ' ') l++;
     if (getenv("GORK_TRACE") != NULL) fprintf(stderr, "%s\n", l);
     if (strcmp(l, "[DONE]") == 0) {
         st.done = 1;
+        st.event[0] = '\0';
         return;
     }
     ev = cJSON_Parse(l);
-    if (ev == NULL) return;
+    if (ev == NULL) {
+        st.event[0] = '\0';
+        return;
+    }
+    /* Some servers put the type in the SSE event: line only. */
+    if (st.event[0] != '\0') {
+        v = cJSON_GetObjectItem(ev, "type");
+        if (!cJSON_IsString(v) || v->valuestring[0] == '\0')
+            set_string(ev, "type", st.event);
+        st.event[0] = '\0';
+    }
     if (openai)
         stream_openai(ev);
     else
@@ -2944,9 +3026,19 @@ static void stream_feed(const char *p, size_t n)
    NULL, with a message, if it did not arrive whole. */
 static cJSON *stream_result(void)
 {
-    cJSON *root, *msg, *choice, *choices, *call;
+    cJSON *root, *msg, *choice, *choices, *call, *b;
+    const char *why;
     int    i;
 
+    /* The last event may have arrived without its newline. */
+    if (st.sse == 1 && st.line.len > 0) {
+        if (st.line.p[st.line.len - 1] == '\r') st.line.len--;
+        st.line.p[st.line.len] = '\0';
+        stream_line(st.line.p);
+        st.line.len = 0;
+        st.line.p[0] = '\0';
+    }
+    stream_finish_block();
     stream_text_end();
     streamed_said = st.said;
     if (st.oom) {
@@ -2969,9 +3061,34 @@ static cJSON *stream_result(void)
         return openai ? from_openai(root) : root;
     }
     if (!openai) {
-        if (st.root == NULL || cJSON_GetObjectItem(st.root, "stop_reason") == NULL) {
-            fprintf(stderr, "gork: the reply stopped before its end\n");
+        if (st.root == NULL) {
+            fprintf(stderr, "gork: the reply stopped before its end "
+                            "(no message_start or content; stream = no turns "
+                            "streaming off)\n");
             return NULL;
+        }
+        if (cJSON_GetObjectItem(st.root, "stop_reason") == NULL) {
+            /* message_stop is Anthropic's end of the reply; a local server
+               may send it without the message_delta stop_reason. */
+            if (!st.done) {
+                fprintf(stderr, "gork: the reply stopped before its end "
+                                "(no message_stop or stop_reason; stream = no "
+                                "turns streaming off)\n");
+                return NULL;
+            }
+            why = "end_turn";
+            cJSON_ArrayForEach(b, cJSON_GetObjectItem(st.root, "content"))
+                if (strcmp(str_of(b, "type"), "tool_use") == 0) {
+                    why = "tool_use";
+                    break;
+                }
+            set_string(st.root, "stop_reason", why);
+            if (st.oom) {
+                fprintf(stderr, "gork: out of memory reading reply\n");
+                cJSON_Delete(st.root);
+                st.root = NULL;
+                return NULL;
+            }
         }
         root = st.root;
         st.root = st.block = NULL;
@@ -2980,7 +3097,9 @@ static cJSON *stream_result(void)
 
     /* OpenAI: build what a whole reply would have been, and convert that. */
     if (!st.done && st.finish[0] == '\0') {
-        fprintf(stderr, "gork: the reply stopped before its end\n");
+        fprintf(stderr, "gork: the reply stopped before its end "
+                        "(no finish_reason or [DONE]; stream = no turns "
+                        "streaming off)\n");
         return NULL;
     }
     root = st.root != NULL ? st.root : cJSON_CreateObject();

@@ -1342,6 +1342,111 @@ def check_stream_openai():
     print("ok: streamed replies, protocol = openai")
 
 
+def check_stream_local():
+    """Local servers cut corners in the streaming contract: no message_delta
+    stop_reason, a message_stop without a newline, the type only in the SSE
+    event: line, a tool call with its input in content_block_start and no
+    content_block_stop, OpenAI without a final newline.  gork takes the
+    reply whole when the stream says it is over."""
+    turns = []
+
+    def block(name, obj):
+        return "event: %s\ndata: %s\n\n" % (name, json.dumps(obj))
+
+    # turn 1: message_start..message_stop, no message_delta/stop_reason, and
+    # the last line has no trailing newline (LM Studio-style)
+    one = (block("message_start", {"type": "message_start", "message": {
+               "id": "m", "role": "assistant", "content": [],
+               "usage": {"input_tokens": 10, "output_tokens": 1}}})
+           + block("content_block_start", {
+               "type": "content_block_start", "index": 0,
+               "content_block": {"type": "text", "text": ""}})
+           + block("content_block_delta", {
+               "type": "content_block_delta", "index": 0,
+               "delta": {"type": "text_delta", "text": "local "}})
+           + block("content_block_delta", {
+               "type": "content_block_delta", "index": 0,
+               "delta": {"type": "text_delta", "text": "reply"}})
+           + block("content_block_stop", {
+               "type": "content_block_stop", "index": 0})
+           + block("message_stop", {"type": "message_stop"})[:-2])
+
+    # turn 2: the type is only in event: lines (data JSON has none), no
+    # message_delta, a text block and a tool_use whose input is complete in
+    # content_block_start, no content_block_stop, message_stop ends it
+    two = (block("message_start", {"message": {
+               "usage": {"input_tokens": 5, "output_tokens": 1}}})
+           + block("content_block_start", {
+               "index": 0,
+               "content_block": {"type": "text", "text": "before "}})
+           + block("content_block_delta", {
+               "index": 0,
+               "delta": {"type": "text_delta", "text": "tool"}})
+           + block("content_block_start", {
+               "index": 1,
+               "content_block": {"type": "tool_use", "id": "toolu_x",
+                                 "name": "read_file",
+                                 "input": {"path": "README.md"}}})
+           + block("message_stop", {}))
+
+    # turn 4: OpenAI, finish_reason on a last line without a newline, no DONE
+    openai_body = ('data: {"id":"c","object":"chat.completion.chunk",'
+                   '"choices":[{"index":0,"delta":{"content":"openai "},'
+                   '"finish_reason":null}]}\n\n'
+                   'data: {"id":"c","object":"chat.completion.chunk",'
+                   '"choices":[{"index":0,"delta":{"content":"local"},'
+                   '"finish_reason":"stop"}]}')
+
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.0"
+
+        def do_POST(self):
+            req = json.loads(self.rfile.read(int(self.headers["content-length"])))
+            turns.append(req)
+            n = len(turns)
+            if n == 3:
+                reply(self, {"id": "m2", "stop_reason": "end_turn",
+                             "content": [{"type": "text", "text": "after tool"}]})
+                return
+            body = one if n == 1 else two if n == 2 else openai_body
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            self.wfile.write(body.encode())
+            self.wfile.flush()
+
+        def log_message(self, *a):
+            pass
+
+    conf = "relay = 127.0.0.1:8111\nstream = yes\nretries = 0\n"
+    srv = serve(H, 8111)
+    try:
+        p1 = run_gork(8111, "one", config=conf)
+        p2 = run_gork(8111, "two", config=conf)
+        p3 = run_gork(8111, "three", config=conf + "protocol = openai\n"
+                      "path = /v1/chat/completions\n", ANTHROPIC_API_KEY=None)
+    finally:
+        srv.shutdown()
+
+    assert p1.returncode == 0 and p1.stdout == "local reply\n", (
+        p1.returncode, p1.stdout, p1.stderr)
+    assert p2.returncode == 0 and p2.stdout == "before tool\nafter tool\n", (
+        p2.returncode, p2.stdout, p2.stderr)
+    msgs = turns[2]["messages"]
+    blocks = msgs[1]["content"]
+    text = [b for b in blocks if b.get("type") == "text"]
+    tool = [b for b in blocks if b.get("type") == "tool_use"]
+    assert text and text[0]["text"] == "before tool", blocks
+    assert tool and tool[0]["id"] == "toolu_x" and \
+        tool[0]["input"] == {"path": "README.md"}, blocks
+    assert any(b.get("type") == "tool_result" and b.get("tool_use_id") == "toolu_x"
+               for b in msgs[-1]["content"]), msgs[-1]
+    assert p3.returncode == 0 and p3.stdout == "openai local\n", (
+        p3.returncode, p3.stdout, p3.stderr)
+
+    print("ok: local streams that omit the ceremony")
+
+
 def check_tui_stream():
     """In the TUI a reply is asked for as a stream and shows as it comes:
     the first words are on the screen while the rest is still on its way."""
@@ -2665,6 +2770,7 @@ run(check_config)
 run(check_chunked)
 run(check_stream)
 run(check_stream_openai)
+run(check_stream_local)
 run(check_tui_stream, "TUI")
 run(check_auto_compact)
 run(check_tui_abort, "TUI")
