@@ -42,7 +42,7 @@ machine.
 | FreeBSD 2.0 and 2.0.5, NetBSD 1.0, OpenBSD 2.0 | QEMU | Real hardware |
 | Dell Unix SVR4 Issue 2.2 | 86Box (a Pentium, WD8013EBT network card), over telnet; fake API on the same machine, and Qwen in LM Studio across the LAN | Real hardware of the time; the console |
 | Solaris 2.5.1, 2.6 and 10, OpenSolaris 134, OmniOS | QEMU (x86) | SPARC, which is what most of these ran on |
-| 9front (Plan 9), batch mode | QEMU, serial console; fake API on the same machine, and Qwen in LM Studio across the LAN | Real hardware; drawterm and rio |
+| 9front (Plan 9), batch mode and TUI | QEMU, serial console (the TUI's ANSI frames on the serial line, driven by `tuitest.py`); fake API on the same machine, and Qwen in LM Studio across the LAN | Real hardware; drawterm and rio (gork under `vt`); Bell Labs' 4th edition |
 | Minix 2.0.4 and 3.3.0, GNU/Hurd, DragonFly BSD, MidnightBSD | QEMU | Real hardware |
 | OS/2 Warp 3 Connect and 4.52 | QEMU, booted to a text-mode `CMD.EXE` (no desktop), fake API and MCP server across QEMU's user network | Real hardware; a VIO window on the desktop; a FAT boot disk |
 | NeXTSTEP 3.3 (Intel) | 86Box (an Adaptec 1542C for disk and CD, WD8013EBT network card), text console; fake API (`testing/fakeapi.c`) and MCP server on stdio over loopback: TCP to the host does not get through | Any network; HTTP MCP; real hardware; the arrow keys |
@@ -73,8 +73,8 @@ the LAN, reached through the emulator's NAT.
 
 | System | Tried in | Unproven |
 |---|---|---|
-| `gorkx64.efi`, batch mode | OVMF 2025.02 in QEMU, virtio network card, EDK2's UEFI shell 2.2; fake API across QEMU's user network | A PC's own firmware: its network stack and card driver, its shell or one booted from a USB stick, its clock |
-| `gorkaa64.efi`, batch mode | AAVMF 2025.02 in QEMU's `virt` machine (`-cpu max`), the same otherwise | An arm64 machine with UEFI (a server, an Ampere or Snapdragon laptop, a Raspberry Pi with its UEFI firmware) |
+| `gorkx64.efi`, batch mode and TUI | OVMF 2025.02 in QEMU, virtio network card, EDK2's UEFI shell 2.2; fake API across QEMU's user network; the TUI on the firmware's text console (the trust prompt, a reply in the pane, `/quit`) | A PC's own firmware: its network stack and card driver, its shell or one booted from a USB stick, its clock, its console |
+| `gorkaa64.efi`, batch mode and TUI | AAVMF 2025.02 in QEMU's `virt` machine (`-cpu max`), the same otherwise | An arm64 machine with UEFI (a server, an Ampere or Snapdragon laptop, a Raspberry Pi with its UEFI firmware) |
 | GRUB 2.14 with `gork` (`BOOTX64.EFI`, `BOOTAA64.EFI`, `gork.pxe`, `gork-of.elf`, `gork.mod`) | OVMF and AAVMF 2025.02 in QEMU (virtio network card, efinet), a BIOS PC in QEMU (`i386`, RTL8139 PXE ROM), and SLOF in QEMU's `pseries` (`powerpc-ieee1275`, `ofnet`); fake API across QEMU's user network | A PC's, arm64 board's or PowerPC machine's firmware and card; a distribution's GRUB, with `insmod gork` |
 | gork's own TCP/IP (`ip.c`), both | U-Boot 2025.01 (`qemu_arm64`) and OVMF without its network stack, in QEMU; QEMU's user network, so no loss, no delay and a DHCP server of QEMU's | A board booting U-Boot (a Raspberry Pi, a RISC-V or Rockchip board) on a real network: other DHCP servers, lost packets, a relay a few hops away |
 

@@ -4,9 +4,11 @@ Back to [all systems](../BUILD.md).
 
 Experimental. gork for UEFI is a UEFI application, `gorkx64.efi` for
 x86-64 and `gorkaa64.efi` for arm64: no operating system, started from
-the UEFI shell, using the firmware's own TCP/IP stack. Batch mode only.
-Tested with EDK2's firmware for QEMU (OVMF and AAVMF 2025.02, UEFI 2.70)
-and its UEFI shell 2.2. Below, `gork.efi` stands for either.
+the UEFI shell, using the firmware's own TCP/IP stack. Batch mode, and
+the TUI on the firmware's simple text console (`eficurses.c`, over
+`ConOut`/`ConIn`; the `-nonet` serial package stays batch only). Tested
+with EDK2's firmware for QEMU (OVMF and AAVMF 2025.02, UEFI 2.70) and
+its UEFI shell 2.2. Below, `gork.efi` stands for either.
 
 ## Build
 
@@ -29,11 +31,11 @@ CFLAGS="--target=x86_64-unknown-windows -ffreestanding -nostdlibinc
     -fno-builtin -fshort-wchar -mno-red-zone -mno-stack-arg-probe
     -fno-stack-protector -U_WIN32 -U_WIN64 -U_MSC_VER -DGORK_EFI
     -Ifwinclude -Os"
-for f in main relay notui cJSON/cJSON uefi/libc fwlibc uefi/net uefi/card ip; do
-    clang $CFLAGS -c $f.c -o $(basename $f).o
+for f in main relay tui eficurses cJSON/cJSON uefi/libc fwlibc uefi/net uefi/card ip; do
+    clang $CFLAGS -DGORK_TUI -c $f.c -o $(basename $f).o
 done
 ld.lld -flavor link -subsystem:efi_application -entry:efi_main \
-    -nodefaultlib -out:gork.efi main.o relay.o notui.o cJSON.o libc.o \
+    -nodefaultlib -out:gork.efi main.o relay.o tui.o eficurses.o cJSON.o libc.o \
     fwlibc.o net.o card.o ip.o
 ```
 
@@ -136,7 +138,7 @@ qemu-system-aarch64 -M virt -cpu max -m 1024 \
 | | On UEFI | So |
 |---|---|---|
 | Processes | one program at a time | `run_command` goes to the shell, which runs the line in a shell of its own; output and errors come back, but there is no timeout; no MCP servers |
-| Curses | none | batch mode only: `notui.c` takes the place of `tui.c` |
+| Curses | none | the TUI is a curses subset of gork's own over ConOut/ConIn (`eficurses.c`): a cell grid drawn with `SetCursorPosition`/`SetAttribute`/`OutputString`, keys from `ReadKeyStroke`; the `-nonet` serial package stays batch only |
 | Paths | `fs0:\dir\file`, any case | gork shows them as `fs0:/dir/file`; either slash works, and names are compared without case |
 | Text files | CR LF, and UTF-16 from the shell | text mode, as on DOS: the model sees bare newlines, files keep CR LF; a file that starts with the UTF-16 mark is read as UTF-8 |
 | File modes | none on FAT | the `api_key` permission check is skipped |

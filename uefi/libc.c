@@ -362,6 +362,12 @@ static ssize_t con_read(char *p, size_t n)
         k = bytes / sizeof *w;
         if (k == 0) return 0;
         have = to_narrow(w, k, line);
+        /* The shell's console ReadFile gives back a line without the
+           newline that ended it (the shell echoes CR LF itself), and a
+           reader like fgets() looks for '\n': add one, keeping a CR the
+           shell may have handed back. */
+        if (have > 0 && line[have - 1] != '\n' && have + 1 < sizeof line)
+            line[have++] = '\n';
         at = 0;
     }
     if (n > have - at) n = have - at;

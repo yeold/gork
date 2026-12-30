@@ -11,6 +11,7 @@ are made.
 | [main.c](../main.c) | Agent loop, tool table, request/response handling |
 | [relay.c](../relay.c), [relay.h](../relay.h) | HTTP POST through the relay; growable buffer |
 | [tui.c](../tui.c), [tui.h](../tui.h) | Interactive chat pane, input line, approvals |
+| [koscurses.c](../koscurses.c), [kosscreen.c](../kosscreen.c), [p9curses.c](../p9curses.c), [eficurses.c](../eficurses.c) | The curses subset `tui.c` calls on the systems with no curses library, each over that system's own console: KolibriOS `console.obj`, Plan 9 `/dev/cons` with ANSI escapes, UEFI `ConOut`/`ConIn`; [notui.c](../notui.c) is the batch-only stand-in for `tui.c` on the firmware ports that stay batch only (barebox, GRUB, System 7, the UEFI `-nonet` serial package) |
 | [mcp.c](../mcp.c), [mcp.h](../mcp.h) | MCP client: stdio and HTTP servers, JSON-RPC, tool calls, server resources and prompts |
 | [acp.c](../acp.c), [acp.h](../acp.h) | ACP front end (`--acp`): gork as the agent an editor drives, JSON-RPC 2.0 on stdin/stdout; `main.c` owns the conversation and fills in `struct acp_hooks` |
 | [a2a.c](../a2a.c), [a2a.h](../a2a.h) | A2A front end (`--a2a PORT`): an HTTP server speaking JSON-RPC 2.0 -- agent card, `message/send`, `message/stream` (Server-Sent Events), `tasks/get`, `tasks/cancel`, `tasks/pushNotificationConfig/*`, bearer auth |

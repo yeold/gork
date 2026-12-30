@@ -23,7 +23,7 @@ if [ -n "$TAR" ]; then
 else
     tar -C "$repo" -cf "$W/xfer/gsrc.tar" \
         main.c relay.c relay.h mcp.c mcp.h acp.c acp.h a2a.c a2a.h \
-        tui.c tui.h notui.c plan9.c port.h cJSON testing
+        tui.c tui.h p9curses.c p9curses.h notui.c plan9.c port.h cJSON testing
 fi
 cp "$here/build.rc" "$here/check.rc" "$W/xfer/"
 vm_httpd_start "$W"
@@ -34,3 +34,5 @@ rc() { python3 "$here/../lib/rc.py" "$W/ser.log" "$W/ser.in" "$1" "${2:-600}"; }
 rc 'hget http://10.0.2.2:8000/build.rc | rc' 600
 # Checks: fakeapi in the guest, vmcheck.sh under APE's psh.
 rc 'hget http://10.0.2.2:8000/check.rc | rc' 900
+# The TUI, driven from the host over the serial console.
+python3 "$here/tuitest.py" || vm_die "9front TUI check failed"

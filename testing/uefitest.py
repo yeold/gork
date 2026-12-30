@@ -21,7 +21,7 @@ machine's second serial port, COM2 (the console is COM1): a socat
 pseudo-terminal pair takes it to $GORK_RELAY, run as `gork-relay -S`,
 in front of the fake.  Needs socat then.
 """
-import json, os, re, shutil, subprocess, sys, tempfile, time, zipfile
+import json, os, re, select, shutil, subprocess, sys, tempfile, time, zipfile
 
 PORT = 8099
 
@@ -61,8 +61,7 @@ fs0:
 cd \w
 echo ==version
 fs0:\gork.efi --version
-echo ==notui
-fs0:\gork.efi
+@TUI@
 echo ==hello
 fs0:\gork.efi hello
 echo ==go
@@ -76,17 +75,23 @@ cd sub
 fs0:\gork.efi w1
 cd \w
 echo ==utf16
-echo relay = 10.0.2.2:%d > fs0:\u16.cnf
+echo relay = @TO@ > fs0:\u16.cnf
 echo api_key = sk-fake >> fs0:\u16.cnf
 set GORK_CONFIG fs0:\u16.cnf
 fs0:\gork.efi hello
 set -d GORK_CONFIG
 echo ==slow
 fs0:\gork.efi slow
-echo ==status %%lasterror%%
+echo ==status %lasterror%
 echo ==done
 reset -s
-""" % PORT
+"""
+
+# The interactive build starts the TUI when given no task: the harness
+# answers its trust prompt and types in the chat pane.  A -nonet package
+# is batch only, so there the same step must report that.
+TUI_STEP = "echo ==tui\nfs0:\\gork.efi"
+NO_TUI_STEP = "echo ==notui\nfs0:\\gork.efi"
 
 
 def sh(*cmd, **kw):
@@ -110,7 +115,7 @@ def main():
     t = tempfile.mkdtemp(prefix="uefitest.")
     esp, back, fdir = (os.path.join(t, d) for d in ("esp", "back", "f"))
     for d in (esp, back, fdir, os.path.join(esp, "EFI", "BOOT"),
-              os.path.join(esp, "w", "sub")):
+              os.path.join(esp, "w", "sub"), os.path.join(esp, "_gork")):
         os.makedirs(d, exist_ok=True)
     with zipfile.ZipFile(pkg) as z:
         with z.open("gork%s.efi" % arch) as src, \
@@ -121,7 +126,9 @@ def main():
         f.write("relay = %s\napi_key = sk-fake\ntimeout = 20\n"
                 "retries = 0\n" % to)
     with open(os.path.join(esp, "startup.nsh"), "w", newline="\r\n") as f:
-        f.write(SCRIPT.replace("10.0.2.2:%d" % PORT, to))
+        script = SCRIPT.replace("@TO@", to)
+        script = script.replace("@TUI@", NO_TUI_STEP if nonet else TUI_STEP)
+        f.write(script)
     with open(os.path.join(esp, "w", "abcdefghijkl.c"), "w") as f:
         f.write("old\n")
 
@@ -153,16 +160,64 @@ def main():
         qemu = qemu + ["-chardev", "serial,id=com2,path=" + os.path.realpath(com2),
                        "-serial", "mon:stdio", "-serial", "chardev:com2"]
     time.sleep(1)
+    # The TUI takes its keys from the firmware console, which is this
+    # process's stdin/stdout (-nographic): read the console as it comes and
+    # answer the trust prompt, send one message, then /quit.
+    stage = 0
+    trust_sent = False
+    deadline = time.time() + float(os.environ.get("UEFITEST_TIMEOUT", "900"))
+    q = subprocess.Popen(
+        qemu + flash + ["-nographic", "-no-reboot",
+                        "-drive", "if=none,id=esp,format=raw,file=" + img],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT)
+    buf = b""
     try:
-        q = subprocess.run(
-            qemu + flash + ["-nographic", "-no-reboot",
-                            "-drive", "if=none,id=esp,format=raw,file=" + img],
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, timeout=900)
-        out = q.stdout.decode("utf-8", "replace")
-    except subprocess.TimeoutExpired as e:
-        out = (e.stdout or b"").decode("utf-8", "replace") + "\n(QEMU timed out)"
+        while True:
+            r, _, _ = select.select([q.stdout], [], [], 1.0)
+            if r:
+                chunk = os.read(q.stdout.fileno(), 4096)
+                if not chunk:
+                    break
+                buf += chunk
+                if not nonet:
+                    if stage == 0 and not trust_sent and \
+                            b"Trust this directory?" in buf:
+                        q.stdin.write(b"y\r")
+                        q.stdin.flush()
+                        trust_sent = True
+                        if os.environ.get("UEFITEST_TRACE"):
+                            sys.stderr.write("tui: sent y to the trust prompt\n")
+                            sys.stderr.flush()
+                    elif stage == 0 and b"Enter send" in buf:
+                        q.stdin.write(b"hi\r")
+                        q.stdin.flush()
+                        stage = 1
+                        if os.environ.get("UEFITEST_TRACE"):
+                            sys.stderr.write("tui: sent hi\n")
+                            sys.stderr.flush()
+                    elif stage == 1 and b"PONG" in buf:
+                        q.stdin.write(b"/quit\r")
+                        q.stdin.flush()
+                        stage = 2
+                        if os.environ.get("UEFITEST_TRACE"):
+                            sys.stderr.write("tui: sent /quit\n")
+                            sys.stderr.flush()
+            if q.poll() is not None:
+                rest = q.stdout.read()
+                if rest:
+                    buf += rest
+                break
+            if time.time() > deadline:
+                buf += b"\n(QEMU timed out)"
+                q.kill()
+                break
+        q.wait()
+        out = buf.decode("utf-8", "replace")
     finally:
+        if q.poll() is None:
+            q.kill()
+            q.wait()
         for p in [fp] + wire:
             p.terminate()
             p.wait()
@@ -204,7 +259,14 @@ def main():
 
     checks = [
         ("--version", "gork " in part("version")),
-        ("batch mode only", "no TUI" in part("notui")),
+    ]
+    if nonet:
+        checks.append(("batch mode only", "no TUI" in part("notui")))
+    else:
+        checks.append(("a TUI reply in the pane",
+                       "Enter send" in part("tui") and
+                       "PONG" in part("tui")))
+    checks += [
         ("a reply", "PONG" in part("hello")),
         ("write_file", read("out.txt") == b"a\r\nb\r\n"),
         ("read_file", "a\nb\n" in results),

@@ -57,7 +57,7 @@ generic and can be shared from `testing/vm/lib/`.
 
 | VM | Emulator | Install |
 |---|---|---|
-| 9front | QEMU x86-64 | **Done**: [testing/vm/9front/](../testing/vm/9front/README.md) — ready-made qcow2 from 9front.org (sha256 pinned), serial console, hget over 10.0.2.2, pcc build and vmcheck.sh all pass |
+| 9front | QEMU x86-64 | **Done**: [testing/vm/9front/](../testing/vm/9front/README.md) — ready-made qcow2 from 9front.org (sha256 pinned), serial console, hget over 10.0.2.2, pcc build, vmcheck.sh and the TUI check (tuitest.py, over the serial console) all pass |
 | NetBSD 11.0 virt68k | QEMU m68k `virt` | **Done**: [testing/vm/netbsd-virt68k/](../testing/vm/netbsd-virt68k/README.md) — sysinst driven by install.py over the serial line, sets over HTTP from the host, hand build (no autoconf in the sets), vmcheck.sh passes |
 | Debian m68k | QEMU `q800` | **Done**: [testing/vm/m68k/](../testing/vm/m68k/README.md) — ready VM from cdimage.debian.org (sha256 pinned), rescue boot installs a ttyS0 root autologin, apt gets gcc/make/libncurses-dev, native build, vmcheck.sh and looptest.py pass |
 | Dell Unix SVR4 | QEMU (install and tests), 86Box (network) | **Done**: [testing/vm/svr4/](../testing/vm/svr4/README.md) — floppy install through the monitor, sources on a cpio floppy, native `cc -Xa` build, loopback `vmcheck.sh` passes; 86Box WD8013 network in [docs/build/svr4.md](build/svr4.md) |

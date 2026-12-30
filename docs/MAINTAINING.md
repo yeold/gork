@@ -135,7 +135,7 @@ seven days old once more, on its own: stop such a build before its
 | `python3 testing/nuggettest.py ZIP` | The Nugget Linux 68K flat binary: bFLT rev 4, GOT relocations, and data+bss+stack fitting a 32 KB block |
 | `sh testing/linuxtest.sh OUT` | Every Linux binary, under qemu-user |
 | `sh testing/vmcheck.sh GORK FAKEAPI [MCPSH]` | Batch checks with only a Bourne shell: on any system, inside a VM |
-| `python3 testing/uefitest.py ZIP FAKEAPI [MACHINE]` | gork from the UEFI shell in QEMU: under OVMF (`x64`), AAVMF (`aa64`), OVMF without its network stack (`x64-own`) or U-Boot (`uboot`); twelve checks |
+| `python3 testing/uefitest.py ZIP FAKEAPI [MACHINE]` | gork from the UEFI shell in QEMU: under OVMF (`x64`), AAVMF (`aa64`), OVMF without its network stack (`x64-own`) or U-Boot (`uboot`); twelve checks, including the interactive TUI (the trust question, the hint line, a reply in the pane, `/quit`) on the firmware's text console |
 | `python3 testing/bareboxtest.py ZIP FAKEAPI` | The `gork` command at barebox's prompt in QEMU (arm64 `virt`), typed on the serial console; twelve checks |
 | `python3 testing/grubtest.py ZIP FAKEAPI` | The `gork` command at GRUB's prompt under OVMF in QEMU (q35) or AAVMF (virt), typed on the serial console; for the `i386` and `of` packages, `gork.pxe` or `gork-of.elf` fetched over TFTP (PXE or SLOF in `pseries`) and the same thirteen checks read from a `grub.cfg` |
 | `python3 testing/mactest.py ZIP FAKEAPI ROM` | gork for the 68k Mac on System 7.5.3 in Basilisk II (ROM: a Quadra 800's), from a script in its Startup Items, over MacTCP; sixteen checks |

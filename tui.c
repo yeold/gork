@@ -30,12 +30,19 @@
 #ifdef GORK_UNICODE
 #include <locale.h>
 #endif
-#if !defined(_WIN32) && !defined(GORK_DOS16) && !defined(GORK_KOLIBRI)
+#if !defined(_WIN32) && !defined(GORK_DOS16) && !defined(GORK_KOLIBRI) && \
+    !defined(GORK_EFI)
 #include <termios.h>
 #endif
 #ifdef GORK_KOLIBRI
 /* No curses: the subset tui.c calls, over console.obj (kosscreen.c). */
 #include "koscurses.h"
+#elif defined(GORK_EFI)
+/* The firmware's simple text console, through the same subset. */
+#include "eficurses.h"
+#elif defined(GORK_PLAN9)
+/* ANSI escapes on /dev/cons, through the same subset. */
+#include "p9curses.h"
 #else
 #include <curses.h>
 #endif
@@ -465,6 +472,7 @@ static int esc_alone(int ch, int then)
     return ch;
 }
 
+#ifndef GORK_CURSES_SHIM
 /* Default SIGINT would leave the terminal in cbreak/noecho. */
 static void on_signal(int sig)
 {
@@ -500,6 +508,7 @@ static void set_title(const char *title)
         }
 #endif
 }
+#endif /* !GORK_CURSES_SHIM */
 
 int tui_init(const char *status, const char *title)
 {
@@ -521,13 +530,15 @@ int tui_init(const char *status, const char *title)
 #endif
 #endif
     int   fd;
-#ifndef GORK_KOLIBRI
+#ifdef GORK_CURSES_SHIM
+    (void) title;
+#else
     FILE *tty;
     const char *t;
 #endif
 
     status_text = status;
-#ifndef GORK_KOLIBRI
+#ifndef GORK_CURSES_SHIM
     /* Esc is a key here, not just a prefix: don't wait a second for the
        rest of an escape sequence.  ncurses reads this at init. */
     if (getenv("ESCDELAY") == NULL) putenv("ESCDELAY=50");
@@ -566,7 +577,7 @@ int tui_init(const char *status, const char *title)
 
     saved_out = dup(1);
     saved_err = dup(2);
-#ifndef GORK_KOLIBRI
+#ifndef GORK_CURSES_SHIM
     tty = fdopen(dup(1), "w");
 #ifdef _WIN32
     /* PDCurses would draw in a second screen buffer, which Windows 9x
@@ -587,8 +598,8 @@ int tui_init(const char *status, const char *title)
         return -1;
     }
 #else
-    /* The window is the screen: console.obj draws into it directly, so
-       there is nothing to take over and no terminal to set up. */
+    /* No curses library: the shim's screen is the system's console, so
+       there is no terminal type to set up. */
     if (cap_rfd < 0 || saved_out < 0 || saved_err < 0 ||
         initscr() == ERR) {
         close(fd);
@@ -602,7 +613,7 @@ int tui_init(const char *status, const char *title)
     dup2(fd, 2);
     close(fd);
 
-#ifndef GORK_KOLIBRI
+#ifndef GORK_CURSES_SHIM
     cbreak();
     noecho();
     keypad(stdscr, TRUE);
@@ -629,7 +640,8 @@ int tui_init(const char *status, const char *title)
     }
 #endif
 
-#ifndef GORK_KOLIBRI
+#if !defined(GORK_CURSES_SHIM)
+    /* Signal handlers and a title escape sequence are for terminals. */
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);
 
@@ -654,10 +666,12 @@ void tui_end(void)
     clear();
     refresh();
 #endif
+#ifndef GORK_CURSES_SHIM
     if (titled) {
         fputs("\033[23;0t", term);
         fflush(term);
     }
+#endif
     endwin();
 #endif /* !GORK_KOLIBRI */
     fflush(stdout);
@@ -984,7 +998,8 @@ void tui_suspend(void)
     /* no shell and no commands (GORK_NO_RUN), so nothing to hand over */
     return;
 #else
-#if !defined(_WIN32) && !defined(GORK_DOS16) && !defined(GORK_EMX)
+#if !defined(_WIN32) && !defined(GORK_DOS16) && !defined(GORK_EMX) && \
+    !defined(GORK_EFI)
     struct termios t;
 #endif
 
@@ -992,7 +1007,7 @@ void tui_suspend(void)
 #ifdef __MSDOS__
     hint_text = "running command ... (DOS cannot interrupt it)";
 #elif defined(_WIN32) || defined(GORK_EMX) || defined(GORK_MINIX2) || \
-      defined(GORK_NEXT) || defined(GORK_BEOS)
+      defined(GORK_NEXT) || defined(GORK_BEOS) || defined(GORK_EFI)
     hint_text = "running command ... (it cannot be interrupted)";
 #else
     hint_text = "running command ... (answer any prompt it shows; Esc aborts)";
@@ -1006,7 +1021,8 @@ void tui_suspend(void)
        interrupt key afterwards.  Not on BeOS: its Terminal has no job
        control either. */
 #if !defined(_WIN32) && !defined(GORK_DOS16) && !defined(GORK_EMX) && \
-    !defined(GORK_MINIX2) && !defined(GORK_NEXT) && !defined(GORK_BEOS)
+    !defined(GORK_MINIX2) && !defined(GORK_NEXT) && !defined(GORK_BEOS) && \
+    !defined(GORK_EFI)
     if (tcgetattr(0, &t) == 0) {
         t.c_cc[VINTR] = 27;
         tcsetattr(0, TCSANOW, &t);

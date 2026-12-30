@@ -21,12 +21,13 @@
 
 /* UEFI (gork.efi, started from the UEFI shell): the build passes
    -DGORK_EFI, and its C library is uefi/libc.c.  One program at a time,
-   as on DOS, and no curses: notui.c takes tui.c's place, so only batch
-   mode works.  Paths are the shell's, fs0:\dir\file, which realpath()
-   gives back as fs0:/dir/file; names do not tell upper case from lower. */
+   as on DOS.  There is no curses, but the firmware's simple text console
+   gives the TUI a screen and keys (eficurses.c, over ConOut and ConIn).
+   Paths are the shell's, fs0:\dir\file, which realpath() gives back as
+   fs0:/dir/file; names do not tell upper case from lower. */
 #ifdef GORK_EFI
 #define GORK_NO_FORK
-#define GORK_NO_TUI
+#define GORK_NO_MCP
 #endif
 
 /* barebox (the `gork` command, built into a barebox image): the build
@@ -183,19 +184,27 @@ int mkstemp(char *tmpl);
 #endif
 
 /* Plan 9 (9front), through APE: pcc predefines nothing of its own, so
-   the build passes -DGORK_PLAN9 (docs/build/plan9.md).  There is no curses, so
-   notui.c takes tui.c's place and only batch mode works; select is in
-   <sys/select.h> and realpath in plan9.c.  No fchmod, killpg or
+   the build passes -DGORK_PLAN9 (docs/build/plan9.md).  There is no curses,
+   so the TUI writes ANSI escapes to /dev/cons itself (p9curses.c); select
+   is in <sys/select.h> and realpath in plan9.c.  No fchmod, killpg or
    symbolic links. */
 #ifdef GORK_PLAN9
-#define GORK_NO_TUI
 #include <sys/types.h>
 #include <sys/select.h>
 char *realpath(const char *path, char *out);
+int   mkstemp(char *template);  /* stdlib.h hides it without _POSIX_C_SOURCE */
 #define killpg(p, sig) kill(-(p), sig)
 #ifndef S_ISLNK
 #define S_ISLNK(m) 0
 #endif
+#endif
+
+/* Systems whose TUI uses a curses subset of gork's own over the system's
+   console instead of a curses library: KolibriOS's console.obj
+   (koscurses.c), UEFI's simple text console (eficurses.c) and Plan 9's
+   /dev/cons with ANSI escapes (p9curses.c). */
+#if defined(GORK_KOLIBRI) || defined(GORK_EFI) || defined(GORK_PLAN9)
+#define GORK_CURSES_SHIM
 #endif
 
 /* BeOS R5 (gcc 2.9; its net_server stack, not BONE, and not Haiku):

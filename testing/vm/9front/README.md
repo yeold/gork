@@ -1,14 +1,15 @@
 # 9front 11952 (amd64) in QEMU
 
-gork on Plan 9: batch mode only (no curses: `notui.c`), `plan9.c` supplies
-`realpath`, MCP on stdio and HTTP. The build recipe is in
-[docs/build/plan9.md](../../../docs/build/plan9.md); this directory rebuilds
-the VM and runs the same batch checks as the other systems.
+gork on Plan 9: batch mode and a TUI (ANSI escapes on `/dev/cons`,
+`p9curses.c`; no curses library), `plan9.c` supplies `realpath`, MCP on
+stdio and HTTP. The build recipe is in [docs/build/plan9.md](../../../docs/build/plan9.md); this directory rebuilds
+the VM, runs the same batch checks as the other systems and drives the
+TUI over the serial console.
 
 ```
 testing/vm/9front/fetch.sh              # the image, once (9front.org, sha256 checked)
 GORK_VM=~/.cache/gork-vm testing/vm/9front/up.sh          # boot to the rc prompt
-GORK_VM=~/.cache/gork-vm testing/vm/9front/provision.sh   # build with pcc, run vmcheck.sh
+GORK_VM=~/.cache/gork-vm testing/vm/9front/provision.sh   # build, vmcheck.sh, TUI check
 ```
 
 `GORK_VM` is the base directory; this VM's work directory is
@@ -28,18 +29,25 @@ GORK_VM=~/.cache/gork-vm testing/vm/9front/provision.sh   # build with pcc, run 
   10.0.2.15, host 10.0.2.2) and `ip/ipconfig loopback /dev/null 127.1`.
   The image already has `console=0` in its plan9.ini, so the console is
   the serial line (rio has no display and exits).
-- `provision.sh` tars the working tree (main, relay, mcp, notui, plan9,
-  cJSON, headers, testing/), serves `$W/xfer` over HTTP on the host's
-  127.0.0.1:8000 (the guest's 10.0.2.2:8000), and has the guest
+- `provision.sh` tars the working tree (main, relay, mcp, tui, p9curses,
+  plan9, cJSON, headers, testing/), serves `$W/xfer` over HTTP on the
+  host's 127.0.0.1:8000 (the guest's 10.0.2.2:8000), and has the guest
   `hget` and run `build.rc`: pcc for each file with
-  `-DGORK_PLAN9 -DGORK_MCP -DGORK_NO_ACP -DGORK_NO_A2A`
+  `-DGORK_PLAN9 -DGORK_TUI -DGORK_MCP -DGORK_NO_ACP -DGORK_NO_A2A`
   (`-DGORK_NO_ACP`/`-DGORK_NO_A2A` are required: `main.c` does not link
   without acp.c/a2a.c otherwise), then links `gork` into `/usr/glenda/w`.
   `check.rc` builds `fakeapi` in the guest, then runs
   `ape/psh -c 'HOME=... sh testing/vmcheck.sh ./gork ./fakeapi
-  ./testing/mcp.sh'`: all eleven checks (version, reply, write_file,
-  list_dir, run_command, confinement, timeout, the timed-out command
-  gone, MCP on stdio, request timeout) pass.
+  ./testing/mcp.sh'`: all eleven batch checks (version, reply,
+  write_file, list_dir, run_command, confinement, timeout, the timed-out
+  command gone, MCP on stdio, request timeout) pass.
+- `tuitest.py` (run by provision.sh after check.rc) drives the TUI from
+  the host: it starts `fakeapi` and gork (under `ape/psh`, `TERM=vt100`)
+  in the guest, answers `Trust this directory?`, waits for the
+  `Enter send` hint, types `hi`, reads `PONG from the fake API` from the
+  serial log, sends `/quit` and waits for the shell to come back. The
+  console is a VT100 to `testing/vm/lib/screen.py`; `LINES`/`COLS`
+  default to 24x80.
 
 Notes:
 - Live in `/usr/glenda/w`; `up.sh` leaves a booted VM at `term%` in about
