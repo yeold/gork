@@ -1,3 +1,48 @@
+gork (1.9) unstable; urgency=medium
+
+  * New: the TUI where the system has no curses.  UEFI draws through
+    ConOut/ConIn with `eficurses.c` (the firmware console drives the trust
+    prompt, a reply and `/quit` in testing/uefitest.py; `-nonet` stays
+    batch only), Plan 9 writes ANSI/VT100 escapes to `/dev/cons` with
+    `p9curses.c` (testing/vm/9front/tuitest.py drives it on the serial
+    console), and classic Mac OS 68k draws a Monaco 9 cell grid on the
+    QuickDraw console window with `maccurses.h`/`mac/maccurses.c`
+    (testing/mactest.py runs eighteen checks in Basilisk II).  The UEFI
+    shell's StdIn ReadFile has no trailing newline, so `con_read` adds one
+    or `fgets()` in the trust prompt waits forever; GORK_EFI and GORK_MAC
+    now set GORK_NO_MCP with the TUI enabled.
+  * Fixed: streaming replies from local endpoints.  LM Studio-style
+    servers end at `message_stop` without a `message_delta` stop_reason,
+    and gork reported "the reply stopped before its end" and dropped the
+    exchange; `message_stop` now ends the reply (tool_use inferred from
+    the content blocks, otherwise end_turn), while a stream with neither
+    message_stop nor stop_reason is still reported as truncated.  gork
+    also flushes a final SSE line with no newline, uses the SSE `event:`
+    name when the data JSON has no `type`, starts content without
+    `message_start`, finalizes blocks with no `content_block_stop`, keeps
+    a tool call whose input is complete in `content_block_start`, and
+    accepts an OpenAI final chunk without a trailing newline.  The error
+    message names the missing end marker and suggests `stream = no`.
+  * Fixed: the DOS/Windows test recipe.  The container builds on
+    debian:stable so `winbuild.sh` can build gorknt3 (`-mcrtdll` needs
+    gcc 13+), the Containerfile adds xz-utils for the Open Watcom archive,
+    `dos16build.sh` re-extracts Open Watcom when its `wlink` is missing,
+    and `regall.sh`/`regq.sh` use the repo mount and `/vm/out`.  The
+    nine 32-bit and seven 16-bit DOS configurations were rerun with 1.8,
+    and fresh NT 4.0, 2000 and XP installs passed the batch round trip
+    and the TUI with the win32-legacy zip.
+  * Changed: the GitHub Actions macOS job runs on `macos-15-intel`; the
+    hosted arm64 image was cancelled after 15 minutes without a runner,
+    while the Intel image cross-builds both slices of the universal
+    binary and the package step checks both with `lipo`.
+  * Documentation: README, BUILD, HACKING, MAINTAINING, build/mac.md,
+    build/plan9.md, build/uefi.md, build/dos.md and build/windows.md
+    describe the new TUI consoles, local SSE tolerance, the VM recipes
+    and the Intel macOS runner; TODO-OSES, TODO-REAL and TODO-VMS record
+    what was verified.
+
+ -- Yeold <isac.selea@gmail.com>  Wed, 30 Dec 2026 16:25:00 +0100
+
 gork (1.8) unstable; urgency=medium
 
   * New: rebuildable test-VM recipes for every system in the tested table
