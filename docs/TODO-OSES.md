@@ -40,7 +40,7 @@ are taken to work too.
 
 | OS | What it would take |
 |---|---|
-| Plan 9 | 9front works in batch mode and in a TUI (README). The 4th edition's APE is older: expect more gaps than 9front's. |
+| Plan 9 | 9front and Fourth Edition work in batch mode and in a TUI (READMEs). 4e's older APE needs `mkstemp` in `plan9.c` and a new note group for the MCP child. |
 | UEFI: working on real PCs | gork works on x86-64 and arm64 UEFI, in batch mode and in a TUI on the firmware's text console (README). Real PCs: see [TODO-REAL.md](TODO-REAL.md). |
 | Other boot firmware (coreboot payload, Open Firmware Forth) | U-Boot works, through its UEFI, and barebox and GRUB (x86-64 and arm64 UEFI, BIOS PC over PXE, and PowerPC Open Firmware over `ofnet`) as a command on gork's own TCP/IP (README). coreboot: a payload linked against libpayload gets a small libc and a curses, but libpayload has no network stack or card driver at all, and neither does GRUB's `i386-coreboot` platform. Open Firmware on SPARC64 (`sparc64-ieee1275`) or native Forth client: `powerpc-ieee1275` works via GRUB's `ofnet`. |
 | Classic Mac OS on m68k: System 6 (6.0.x) and System 7 (7.0 to 7.6; 8.0 and 8.1 likely the same) | Builds (`macbuild.sh`, docs/build/mac.md) and runs on System 7.5.3 in Basilisk II (`testing/mactest.py`, given a Mac ROM): batch mode and a TUI in a console window, MacTCP for the network, as the barebox and GRUB builds are put together. Released since 1.6; not tried on a real Mac. **The TUI is done (2026-12-30)**: `maccurses.c` draws Monaco 9 cells with bold, dim and reverse on the QuickDraw window, keys come from the event queue (`mackeys.h`), and `mactest.py` runs the trust prompt, a reply in the pane and `/quit`. No Unix underneath: no processes, no `fork`, no command line and no curses library. TCP comes from MacTCP, the only stack System 6 has (Open Transport needs 7.5 or later); neither is BSD sockets, though GUSI wraps them as such (GUSI 1 for MacTCP, GUSI 2 needs Open Transport). `run_command` and MCP go, as on DOS. Paths use `:`. System 6 means a 68000 (Mac Plus, SE) with 1 to 4 MB, no colour and 32 KB code segments, so expect the DOS 16-bit limits; System 7 adds 32-bit addressing on a 68020 or better. Test System 7 in QEMU `q800` (7.1 and later) or Basilisk II, both of which can give the guest a network. For System 6 that is the open question: Mini vMac runs it but has no network, and Basilisk II starts at System 7; MAME's Mac II or SE/30 may do it, unchecked. All of them need a Mac ROM image. Find out first whether Retro68 still targets System 6, and whether its libc and GUSI are enough for `relay.c`. |
@@ -100,7 +100,8 @@ reachable from C. These have them and are not listed above.
    a run on real hardware; see the row above.
 6. The TUI where there is no curses: **done (2026-12-30)** for Plan 9
    (`p9curses.c`: ANSI escapes on `/dev/cons`, driven by
-   `testing/vm/9front/tuitest.py`), UEFI (`eficurses.c`: `ConOut`/`ConIn`,
+   `testing/vm/9front/tuitest.py` and, from 2026-12-31, the Fourth
+   Edition's `testing/vm/plan9-4e/tuitest.py`), UEFI (`eficurses.c`: `ConOut`/`ConIn`,
    run by `testing/uefitest.py` under OVMF and AAVMF) and the classic Mac
    OS (`maccurses.c`: QuickDraw cells on the console window, run by
    `testing/mactest.py` in Basilisk II). The UEFI `-nonet` serial package

@@ -186,13 +186,13 @@ int mkstemp(char *tmpl);
 /* Plan 9 (9front), through APE: pcc predefines nothing of its own, so
    the build passes -DGORK_PLAN9 (docs/build/plan9.md).  There is no curses,
    so the TUI writes ANSI escapes to /dev/cons itself (p9curses.c); select
-   is in <sys/select.h> and realpath in plan9.c.  No fchmod, killpg or
-   symbolic links. */
+   is in <sys/select.h> and realpath and mkstemp in plan9.c (the Fourth
+   Edition's APE has no mkstemp).  No fchmod, killpg or symbolic links. */
 #ifdef GORK_PLAN9
 #include <sys/types.h>
 #include <sys/select.h>
 char *realpath(const char *path, char *out);
-int   mkstemp(char *template);  /* stdlib.h hides it without _POSIX_C_SOURCE */
+int   mkstemp(char *template);  /* 4e's stdlib.h hides and lacks it */
 #define killpg(p, sig) kill(-(p), sig)
 #ifndef S_ISLNK
 #define S_ISLNK(m) 0

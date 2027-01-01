@@ -824,6 +824,13 @@ static int spawn(struct server *s, cJSON *cfg)
 
     s->pid = fork();
     if (s->pid == 0) {
+#ifdef GORK_PLAN9
+        /* Plan 9's APE fork keeps the parent's note group, so the
+           kill(s->pid, SIGTERM) in mcp_stop would post the note to the
+           whole group -- gork and the shell it runs in included.  A new
+           session gives the server a note group of its own. */
+        setsid();
+#endif
         dup2(to[0], 0);
         dup2(from[1], 1);
         /* Server logs would spill into the TUI; GORK_TRACE lets them out. */
