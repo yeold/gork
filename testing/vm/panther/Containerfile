@@ -1,0 +1,7 @@
+# QEMU for testing/vm/panther: qemu-system-ppc (mac99), qemu-img and the
+# old-algorithm ssh client; python3 and python3-pyte drive the monitor.
+FROM docker.io/library/debian:trixie-slim
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    qemu-system-ppc qemu-utils vgabios python3 python3-pyte ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -sf /usr/share/vgabios/*.bin /usr/share/qemu/

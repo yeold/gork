@@ -15,7 +15,8 @@ HP-UX 11.11 (`testing/vm/hpux11/`), Minix 2.0.4
 Connect (`testing/vm/os2w3/`), OPENSTEP 4.2
 (`testing/vm/openstep/`), BeOS R5
 (`testing/vm/beos/`), NeXTSTEP 3.3 (`testing/vm/next33/`), AIX PS/2 1.3
-(`testing/vm/aixps2/`), Mac OS X 10.4 (`testing/vm/tiger/`) and
+(`testing/vm/aixps2/`), Mac OS X 10.4 (`testing/vm/tiger/`), 10.3
+(`testing/vm/panther/`) and
 DOS/Windows 1.x–XP (`testing/vm/doswin/`): each has
 fetch.sh, up.sh, provision.sh and a README (the NetBSD one also
 install.py, which drives sysinst; the SunOS 4, SVR4, HP-UX, Minix, QNX,
@@ -75,6 +76,7 @@ generic and can be shared from `testing/vm/lib/`.
 | NeXTSTEP 3.3 | 86Box | **Done**: [testing/vm/next33/](../testing/vm/next33/README.md) — 86Box `p55t2p4`, archive.org ISOs and floppies (an Adaptec 1542C disk/CD, WD8013EBT SLiRP, console on screenshots and keys, COM1 `File (COM)` to `/vm/ser.out`), data ISO with mawk and ncurses 4.2, guest rebuild, `testing/vmcheck.sh` passes (11 of 11) |
 | AIX PS/2 1.3 | 86Box (PS/2 Model 80) | **Done**: [testing/vm/aixps2/](../testing/vm/aixps2/README.md) — 86Box Model 80 with the archive.org floppy media and NVRAM, source floppy in and result tar out on `/dev/rfd0`, MetaWare High C build (with `aixps2.c`'s curses `timeout()`), `testing/vmcheck.sh` passes (11 of 11) |
 | Mac OS X 10.4 | QEMU `mac99` | **Done**: [testing/vm/tiger/](../testing/vm/tiger/README.md) — QEMU mac99 G4 512 MB in podman with the archive.org retail DVD (Xcode 2), ssh on 127.0.0.1:2328, graphical install as README notes, `cc` 4.0 build, `testing/vmcheck.sh` passes (11 of 11) |
+| Mac OS X 10.3 Panther | QEMU `mac99` | **Done**: [testing/vm/panther/](../testing/vm/panther/README.md) — archive.org prebuilt qcow2, xinetd ssh enabled and Xcode Tools 1.5 installed over single-user/ssh, ssh on 127.0.0.1:2329, `cc` 3.3 build, `testing/vmcheck.sh` passes (11 of 11) |
 | DOS, Windows 1.x to XP | QEMU, DOSBox-X | **Done (DOS and NT matrix re-run)**: [testing/vm/doswin/](../testing/vm/doswin/README.md) — fetch.sh (FreeDOS + packet drivers, MS-DOS/DR-DOS floppies, archive.org 9x/NT CDs; WinWorldPC media table with hashes), prep/run/reg scripts for MS-DOS, Win 1.x–3.x, 9x, NT 3.1–XP and the 16-bit build, `testing/dostest.py` passes for all nine 32-bit and seven 16-bit configurations (FreeDOS, MS-DOS 3.30/4.01/6.22, Windows 1.04/2.03/2.11/2.11-386/3.0/3.1 DOS boxes), and NT 4.0 Workstation, 2000 Professional and XP Professional SP3 passed the batch round trip and TUI (fake API, `fake98.py`, 1.8 `win32-legacy` build) after fresh unattended installs; Windows 95/98/Me and NT 3.1/3.51, the graphical 9x installs and DOSBox-X were last run by hand (notes in the progress log) and `testing/wintest.py`/`winspxtest.py` run on Windows or Wine |
 
 UnixWare 2.1.2 and QNX 4.25 stopped at a licence key and need no
